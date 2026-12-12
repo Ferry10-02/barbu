@@ -1,0 +1,45 @@
+# Environment files (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+backend/.env
+web/.env
+mobile/.env
+
+# Node.js / React / Vite
+node_modules/
+backend/dist/
+backend/coverage/
+web/dist/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Flutter / Dart (mobile/)
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+**/build/
+**/.pub-cache/
+**/.pub/
+**/*.g.dart
+**/*.freezed.dart
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/ios/Pods/
+
+# IDE & OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+*.tmp
+supabase/.temp/
+apps/
