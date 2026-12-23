@@ -22,7 +22,7 @@ async function main() {
   const supabase = getSupabaseAdmin();
   const demoUsers = [
     {
-      email: 'admin.demo@sibarbu.local',
+      email: 'admin@sibarbu.local',
       password: demoPasswords.admin!,
       full_name: 'Drs. Hendra Wijaya (DEMO Admin)',
       nip: '198502102010011001',
@@ -38,7 +38,7 @@ async function main() {
       unit_kerja: 'Petugas Pencatat Barang Bukti',
     },
     {
-      email: 'pimpinan.demo@sibarbu.local',
+      email: 'pimpinan@sibarbu.local',
       password: demoPasswords.pimpinan!,
       full_name: 'Bambang Pratama, S.H., M.H. (DEMO Pimpinan)',
       nip: '197808202003011003',
