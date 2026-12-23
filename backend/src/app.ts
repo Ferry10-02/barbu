@@ -136,3 +136,7 @@ export function createApp(deps: AppDependencies = {}): Express {
 
   return app;
 }
+
+// Vercel detects src/app.ts as the Express entry point and requires a default app export.
+const app = createApp();
+export default app;
