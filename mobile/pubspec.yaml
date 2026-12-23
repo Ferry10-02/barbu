@@ -1,7 +1,7 @@
 name: sibarbu_mobile
 description: Aplikasi Mobile Android SI-BARBU (Sistem Informasi Pendataan dan Pengelolaan Barang Bukti).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.10.0
