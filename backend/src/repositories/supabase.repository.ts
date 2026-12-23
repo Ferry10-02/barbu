@@ -1295,7 +1295,10 @@ export class SupabaseRepository implements SibarbuRepository {
     params: { date_from?: string; date_to?: string },
     actor: UserProfile,
   ): Promise<DashboardSummary> {
-    let qb = this.db.from('evidence_items').select('*').eq('is_deleted', false);
+    let qb = this.db
+      .from('evidence_items')
+      .select('category, management_status, received_date, created_at')
+      .eq('is_deleted', false);
     if (actor.role === 'petugas') {
       const { data: transferLinks } = await this.db
         .from('evidence_transfers')
@@ -1311,9 +1314,21 @@ export class SupabaseRepository implements SibarbuRepository {
     if (params.date_from) qb = qb.gte('received_date', params.date_from);
     if (params.date_to) qb = qb.lte('received_date', params.date_to);
 
-    const { data: itemsData, error } = await qb;
+    let auditQuery = this.db
+      .from('audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(10);
+    if (actor.role === 'petugas') {
+      auditQuery = auditQuery.eq('actor_id', actor.id);
+    }
+
+    const [itemsResult, auditsResult] = await Promise.all([qb, auditQuery]);
+    const { data: itemsData, error } = itemsResult;
     if (error) throw mapPgError(error, 'Gagal memuat ringkasan statistik.');
-    const items = (itemsData as EvidenceItem[]) ?? [];
+    const items = (itemsData as Array<
+      Pick<EvidenceItem, 'category' | 'management_status' | 'received_date' | 'created_at'>
+    >) ?? [];
 
     const byCategoryMap = new Map<string, number>();
     const byStatusMap = new Map<string, number>();
@@ -1336,15 +1351,7 @@ export class SupabaseRepository implements SibarbuRepository {
       if (item.management_status === 'PERLU_PERBAIKAN') needsRevision++;
     }
 
-    let auditQuery = this.db
-      .from('audit_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10);
-    if (actor.role === 'petugas') {
-      auditQuery = auditQuery.eq('actor_id', actor.id);
-    }
-    const { data: audits } = await auditQuery;
+    const { data: audits } = auditsResult;
 
     return {
       total_evidence: items.length,

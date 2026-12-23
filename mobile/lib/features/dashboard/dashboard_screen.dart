@@ -133,430 +133,469 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
-        child: _loading
-            ? const SkeletonList(count: 4)
-            : _error != null
-            ? ErrorRetryView(message: _error!, onRetry: _loadData)
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                children: [
-                  // Hero Welcome Banner dengan ilustrasi animasi mengambang
-                  FadeSlideIn(
-                    delayMs: 0,
-                    child: Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        gradient: AppColors.heroGradient,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primaryNavy.withValues(
-                              alpha: 0.16,
-                            ),
-                            blurRadius: 26,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7F6),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFF1D8D5)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        color: AppColors.danger,
+                        size: 20,
                       ),
-                      child: Stack(
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _loadData,
+                        child: const Text('Ulangi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            // Hero Welcome Banner dengan ilustrasi animasi mengambang
+            FadeSlideIn(
+              delayMs: 0,
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  gradient: AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryNavy.withValues(alpha: 0.16),
+                      blurRadius: 26,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: -42,
+                      top: -55,
+                      child: Container(
+                        width: 170,
+                        height: 170,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            width: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
                         children: [
-                          Positioned(
-                            right: -42,
-                            top: -55,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF6EE7C1),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      'DASHBOARD OPERASIONAL',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.78,
+                                        ),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.05,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 17),
+                                const Text(
+                                  'Selamat datang,',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  user?.fullName ?? 'Pengguna',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 22,
+                                    height: 1.12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.7,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.13),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    AppConstants.roleLabel(
+                                      user?.role ?? 'petugas',
+                                    ),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if ((user?.unitKerja ?? '').isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.location_on_outlined,
+                                        size: 14,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          user!.unitKerja,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.8,
+                                            ),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FloatingBob(
+                            amplitude: 3,
                             child: Container(
-                              width: 170,
-                              height: 170,
+                              width: 76,
+                              height: 76,
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  width: 24,
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                ),
+                              ),
+                              padding: const EdgeInsets.all(8),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(15),
+                                child: Image.asset(
+                                  'assets/images/app_logo.png',
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Row(
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Grid metrik
+            const FadeSlideIn(
+              delayMs: 70,
+              child: Text(
+                'Ringkasan barang bukti',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.45,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              'Pantau status penyimpanan dan verifikasi.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            if (_loading && _summary == null) ...[
+              const SizedBox(height: 10),
+              const Row(
+                children: [
+                  SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Memuat ringkasan data…',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 13),
+            FadeSlideIn(
+              delayMs: 110,
+              child: GridView.count(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.92,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  StatMetricCard(
+                    label: user?.role == 'petugas'
+                        ? 'Barang Dicatat'
+                        : 'Total Terdaftar',
+                    value: _summary == null
+                        ? '—'
+                        : '${_summary!.totalEvidence}',
+                    icon: Icons.inventory_2_outlined,
+                    accentColor: AppColors.primaryNavy,
+                    onTap: () => context.go('/evidence'),
+                  ),
+                  StatMetricCard(
+                    label: 'Menunggu Verifikasi',
+                    value: _summary == null
+                        ? '—'
+                        : '${_summary!.pendingVerification}',
+                    icon: Icons.hourglass_top_rounded,
+                    accentColor: AppColors.secondaryBlue,
+                    onTap: () => context.go('/evidence'),
+                  ),
+                  StatMetricCard(
+                    label: 'Perlu Perbaikan',
+                    value: _summary == null
+                        ? '—'
+                        : '${_summary!.needsRevision}',
+                    icon: Icons.edit_note_rounded,
+                    accentColor: AppColors.warning,
+                    onTap: () => context.go('/evidence'),
+                  ),
+                  StatMetricCard(
+                    label: 'Dalam Perpindahan',
+                    value: _summary == null ? '—' : '${_summary!.inTransfer}',
+                    icon: Icons.swap_horiz_rounded,
+                    accentColor: AppColors.success,
+                    onTap: () => context.go('/transfers'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Menu Cepat (Custom PNG Icon Tiles)
+            const FadeSlideIn(
+              delayMs: 160,
+              child: Text(
+                'Akses cepat',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.45,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              'Fitur utama untuk pekerjaan harian.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 13),
+            GridView.count(
+              crossAxisCount: 3,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.72,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                if (canCreate)
+                  FadeSlideIn(
+                    delayMs: 180,
+                    child: _QuickActionTile(
+                      iconAsset: 'assets/images/ic_add_evidence.png',
+                      fallbackIcon: Icons.add_box_rounded,
+                      label: 'Catat Baru',
+                      color: AppColors.primaryNavy,
+                      onTap: () => context.push('/evidence/new'),
+                    ),
+                  ),
+                FadeSlideIn(
+                  delayMs: 220,
+                  child: _QuickActionTile(
+                    iconAsset: 'assets/images/ic_qr_scan.png',
+                    fallbackIcon: Icons.qr_code_scanner_rounded,
+                    label: 'Pindai QR',
+                    color: AppColors.secondaryBlue,
+                    onTap: () => context.push('/qr-scan'),
+                  ),
+                ),
+                FadeSlideIn(
+                  delayMs: 260,
+                  child: _QuickActionTile(
+                    iconAsset: 'assets/images/ic_cases.png',
+                    fallbackIcon: Icons.gavel_rounded,
+                    label: 'Perkara',
+                    color: const Color(0xFF0F766E),
+                    onTap: () => context.push('/cases'),
+                  ),
+                ),
+                FadeSlideIn(
+                  delayMs: 300,
+                  child: _QuickActionTile(
+                    iconAsset: 'assets/images/ic_locations.png',
+                    fallbackIcon: Icons.warehouse_rounded,
+                    label: 'Lokasi',
+                    color: const Color(0xFF4338CA),
+                    onTap: () => context.push('/locations'),
+                  ),
+                ),
+                FadeSlideIn(
+                  delayMs: 340,
+                  child: _QuickActionTile(
+                    iconAsset: 'assets/images/ic_reports.png',
+                    fallbackIcon: Icons.assessment_rounded,
+                    label: 'Laporan',
+                    color: AppColors.warning,
+                    onTap: () => context.push('/reports'),
+                  ),
+                ),
+                FadeSlideIn(
+                  delayMs: 380,
+                  child: _QuickActionTile(
+                    iconAsset: 'assets/images/ic_transfers.png',
+                    fallbackIcon: Icons.swap_horiz_rounded,
+                    label: 'Mutasi',
+                    color: AppColors.success,
+                    onTap: () => context.go('/transfers'),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 22),
+            if ((_summary?.byCategory ?? []).isNotEmpty) ...[
+              const Text(
+                'Distribusi per Kategori',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: (_summary?.byCategory ?? []).map((entry) {
+                      final cat = (entry['category'] ?? '-').toString();
+                      final count = (entry['count'] as num?)?.toInt() ?? 0;
+                      final total = (_summary?.totalEvidence ?? 1).clamp(
+                        1,
+                        999999,
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            width: 7,
-                                            height: 7,
-                                            decoration: const BoxDecoration(
-                                              color: Color(0xFF6EE7C1),
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 7),
-                                          Text(
-                                            'DASHBOARD OPERASIONAL',
-                                            style: TextStyle(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.78,
-                                              ),
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 1.05,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 17),
-                                      const Text(
-                                        'Selamat datang,',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        user?.fullName ?? 'Pengguna',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 22,
-                                          height: 1.12,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.7,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 11,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.13,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                          border: Border.all(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.18,
-                                            ),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          AppConstants.roleLabel(
-                                            user?.role ?? 'petugas',
-                                          ),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      if ((user?.unitKerja ?? '')
-                                          .isNotEmpty) ...[
-                                        const SizedBox(height: 10),
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              Icons.location_on_outlined,
-                                              size: 14,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.8,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Expanded(
-                                              child: Text(
-                                                user!.unitKerja,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.8),
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
+                                Text(
+                                  cat,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                FloatingBob(
-                                  amplitude: 3,
-                                  child: Container(
-                                    width: 76,
-                                    height: 76,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      borderRadius: BorderRadius.circular(22),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.18,
-                                        ),
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.all(8),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(15),
-                                      child: Image.asset(
-                                        'assets/images/app_logo.png',
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
+                                Text(
+                                  '$count barang',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryNavy,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Grid metrik
-                  const FadeSlideIn(
-                    delayMs: 70,
-                    child: Text(
-                      'Ringkasan barang bukti',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.45,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text(
-                    'Pantau status penyimpanan dan verifikasi.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  FadeSlideIn(
-                    delayMs: 110,
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.92,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        StatMetricCard(
-                          label: user?.role == 'petugas'
-                              ? 'Barang Dicatat'
-                              : 'Total Terdaftar',
-                          value: '${_summary?.totalEvidence ?? 0}',
-                          icon: Icons.inventory_2_outlined,
-                          accentColor: AppColors.primaryNavy,
-                          onTap: () => context.go('/evidence'),
-                        ),
-                        StatMetricCard(
-                          label: 'Menunggu Verifikasi',
-                          value: '${_summary?.pendingVerification ?? 0}',
-                          icon: Icons.hourglass_top_rounded,
-                          accentColor: AppColors.secondaryBlue,
-                          onTap: () => context.go('/evidence'),
-                        ),
-                        StatMetricCard(
-                          label: 'Perlu Perbaikan',
-                          value: '${_summary?.needsRevision ?? 0}',
-                          icon: Icons.edit_note_rounded,
-                          accentColor: AppColors.warning,
-                          onTap: () => context.go('/evidence'),
-                        ),
-                        StatMetricCard(
-                          label: 'Dalam Perpindahan',
-                          value: '${_summary?.inTransfer ?? 0}',
-                          icon: Icons.swap_horiz_rounded,
-                          accentColor: AppColors.success,
-                          onTap: () => context.go('/transfers'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Menu Cepat (Custom PNG Icon Tiles)
-                  const FadeSlideIn(
-                    delayMs: 160,
-                    child: Text(
-                      'Akses cepat',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.45,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text(
-                    'Fitur utama untuk pekerjaan harian.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  GridView.count(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 0.72,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      if (canCreate)
-                        FadeSlideIn(
-                          delayMs: 180,
-                          child: _QuickActionTile(
-                            iconAsset: 'assets/images/ic_add_evidence.png',
-                            fallbackIcon: Icons.add_box_rounded,
-                            label: 'Catat Baru',
-                            color: AppColors.primaryNavy,
-                            onTap: () => context.push('/evidence/new'),
-                          ),
-                        ),
-                      FadeSlideIn(
-                        delayMs: 220,
-                        child: _QuickActionTile(
-                          iconAsset: 'assets/images/ic_qr_scan.png',
-                          fallbackIcon: Icons.qr_code_scanner_rounded,
-                          label: 'Pindai QR',
-                          color: AppColors.secondaryBlue,
-                          onTap: () => context.push('/qr-scan'),
-                        ),
-                      ),
-                      FadeSlideIn(
-                        delayMs: 260,
-                        child: _QuickActionTile(
-                          iconAsset: 'assets/images/ic_cases.png',
-                          fallbackIcon: Icons.gavel_rounded,
-                          label: 'Perkara',
-                          color: const Color(0xFF0F766E),
-                          onTap: () => context.push('/cases'),
-                        ),
-                      ),
-                      FadeSlideIn(
-                        delayMs: 300,
-                        child: _QuickActionTile(
-                          iconAsset: 'assets/images/ic_locations.png',
-                          fallbackIcon: Icons.warehouse_rounded,
-                          label: 'Lokasi',
-                          color: const Color(0xFF4338CA),
-                          onTap: () => context.push('/locations'),
-                        ),
-                      ),
-                      FadeSlideIn(
-                        delayMs: 340,
-                        child: _QuickActionTile(
-                          iconAsset: 'assets/images/ic_reports.png',
-                          fallbackIcon: Icons.assessment_rounded,
-                          label: 'Laporan',
-                          color: AppColors.warning,
-                          onTap: () => context.push('/reports'),
-                        ),
-                      ),
-                      FadeSlideIn(
-                        delayMs: 380,
-                        child: _QuickActionTile(
-                          iconAsset: 'assets/images/ic_transfers.png',
-                          fallbackIcon: Icons.swap_horiz_rounded,
-                          label: 'Mutasi',
-                          color: AppColors.success,
-                          onTap: () => context.go('/transfers'),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 22),
-                  if ((_summary?.byCategory ?? []).isNotEmpty) ...[
-                    const Text(
-                      'Distribusi per Kategori',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: (_summary?.byCategory ?? []).map((entry) {
-                            final cat = (entry['category'] ?? '-').toString();
-                            final count =
-                                (entry['count'] as num?)?.toInt() ?? 0;
-                            final total = (_summary?.totalEvidence ?? 1).clamp(
-                              1,
-                              999999,
-                            );
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 7),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        cat,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      Text(
-                                        '$count barang',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.primaryNavy,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 7),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(999),
-                                    child: LinearProgressIndicator(
-                                      value: count / total,
-                                      minHeight: 8,
-                                      backgroundColor: AppColors.softBlue,
-                                      color: AppColors.secondaryBlue,
-                                    ),
-                                  ),
-                                ],
+                            const SizedBox(height: 7),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: count / total,
+                                minHeight: 8,
+                                backgroundColor: AppColors.softBlue,
+                                color: AppColors.secondaryBlue,
                               ),
-                            );
-                          }).toList(),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  ],
-                ],
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
+            ],
+          ],
+        ),
       ),
     );
   }
