@@ -35,18 +35,18 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = _color();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(color: c.withValues(alpha: 0.24)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 6,
-            height: 6,
+            width: 7,
+            height: 7,
             decoration: BoxDecoration(color: c, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
@@ -54,8 +54,8 @@ class StatusBadge extends StatelessWidget {
             AppConstants.statusLabel(status),
             style: TextStyle(
               color: c,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -83,86 +83,85 @@ class StatMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parsedInt = int.tryParse(value);
-    return PressableScale(
-      onTap: onTap,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE5EAF2)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryNavy.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryNavy.withValues(alpha: 0.035),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(icon, color: accentColor, size: 21),
+                    ),
+                    if (onTap != null)
+                      Icon(
+                        Icons.arrow_outward_rounded,
+                        size: 17,
+                        color: AppColors.textSecondary.withValues(alpha: 0.58),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                if (parsedInt != null)
+                  AnimatedCountText(
+                    target: parsedInt,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.1,
+                      color: AppColors.textPrimary,
+                    ),
+                  )
+                else
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.1,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.28,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.11),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(icon, color: accentColor, size: 20),
-                      ),
-                      if (onTap != null)
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 12,
-                          color: AppColors.textSecondary.withValues(alpha: 0.6),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (parsedInt != null)
-                    AnimatedCountText(
-                      target: parsedInt,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    )
-                  else
-                    Text(
-                      value,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
@@ -266,10 +265,16 @@ class EmptyStateView extends StatelessWidget {
                         errorBuilder: (_, __, ___) => Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: AppColors.secondaryBlue.withValues(alpha: 0.08),
+                            color: AppColors.secondaryBlue.withValues(
+                              alpha: 0.08,
+                            ),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(icon, size: 38, color: AppColors.secondaryBlue),
+                          child: Icon(
+                            icon,
+                            size: 38,
+                            color: AppColors.secondaryBlue,
+                          ),
                         ),
                       ),
                     )
@@ -280,7 +285,11 @@ class EmptyStateView extends StatelessWidget {
                         color: AppColors.secondaryBlue.withValues(alpha: 0.08),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, size: 38, color: AppColors.secondaryBlue),
+                      child: Icon(
+                        icon,
+                        size: 38,
+                        color: AppColors.secondaryBlue,
+                      ),
                     ),
                   const SizedBox(height: 16),
                   Text(
@@ -304,7 +313,10 @@ class EmptyStateView extends StatelessWidget {
                   ),
                   if (actionLabel != null && onAction != null) ...[
                     const SizedBox(height: 18),
-                    FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+                    FilledButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel!),
+                    ),
                   ],
                 ],
               ),
@@ -342,7 +354,11 @@ class ErrorRetryView extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off_rounded, size: 42, color: AppColors.danger),
+                  const Icon(
+                    Icons.cloud_off_rounded,
+                    size: 42,
+                    color: AppColors.danger,
+                  ),
                   const SizedBox(height: 12),
                   const Text(
                     'Gagal Memuat Data',
@@ -352,7 +368,10 @@ class ErrorRetryView extends StatelessWidget {
                   Text(
                     message,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -380,7 +399,10 @@ Future<bool> showConfirmDialog(
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
       content: Text(message, style: const TextStyle(fontSize: 14)),
       actions: [
         TextButton(
@@ -400,7 +422,11 @@ Future<bool> showConfirmDialog(
   return result == true;
 }
 
-void showAppToast(BuildContext context, String message, {bool isError = false}) {
+void showAppToast(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(

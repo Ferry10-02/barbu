@@ -28,10 +28,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    await ref.read(authProvider.notifier).login(
-          _emailCtrl.text,
-          _passwordCtrl.text,
-        );
+    await ref
+        .read(authProvider.notifier)
+        .login(_emailCtrl.text, _passwordCtrl.text);
   }
 
   @override
@@ -48,7 +47,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Container(
               decoration: const BoxDecoration(
                 gradient: AppColors.heroGradient,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
               ),
               child: SafeArea(
                 bottom: false,
@@ -70,11 +71,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     color: AppColors.primaryNavyDark,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.18),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.2),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.2,
+                                        ),
                                         blurRadius: 16,
                                         offset: const Offset(0, 6),
                                       ),
@@ -160,181 +165,220 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         delayMs: 80,
                         child: Container(
                           padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFE5EAF2)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primaryNavy.withValues(alpha: 0.05),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Text(
-                              'AUTENTIKASI PETUGAS',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.secondaryBlue,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Masuk ke Akun Petugas',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Gunakan email dan kata sandi resmi yang telah didaftarkan oleh Administrator.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-
-                            if (authState.error != null) ...[
-                              Container(
-                                padding: const EdgeInsets.all(13),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF2F2),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFFECACA)),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFE5EAF2)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryNavy.withValues(
+                                  alpha: 0.05,
                                 ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 1),
-                                      child: Icon(
-                                        Icons.error_outline_rounded,
-                                        color: AppColors.danger,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        authState.error!,
-                                        style: const TextStyle(
-                                          color: AppColors.danger,
-                                          fontSize: 13,
-                                          height: 1.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'AKSES PERSONEL TERDAFTAR',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.secondaryBlue,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Masuk ke SI-BARBU',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Gunakan akun Admin, Pimpinan, atau Petugas yang telah diaktifkan oleh Administrator.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                  height: 1.45,
                                 ),
                               ),
                               const SizedBox(height: 18),
-                            ],
 
-                            Form(
-                              key: _formKey,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Text(
-                                    'ALAMAT EMAIL',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textSecondary,
-                                      letterSpacing: 0.6,
+                              if (authState.error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(13),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFFFECACA),
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _emailCtrl,
-                                    keyboardType: TextInputType.emailAddress,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      hintText: 'petugas@instansi.local',
-                                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                                    ),
-                                    validator: (val) {
-                                      final v = val?.trim() ?? '';
-                                      if (v.isEmpty) return 'Email wajib diisi.';
-                                      if (!v.contains('@')) return 'Format email tidak valid.';
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 16),
-                                  const Text(
-                                    'KATA SANDI',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textSecondary,
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _passwordCtrl,
-                                    obscureText: _obscurePassword,
-                                    textInputAction: TextInputAction.done,
-                                    onFieldSubmitted: (_) => _handleLogin(),
-                                    decoration: InputDecoration(
-                                      hintText: 'Masukkan kata sandi',
-                                      prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                                      suffixIcon: IconButton(
-                                        icon: Icon(
-                                          _obscurePassword
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                          size: 20,
-                                        ),
-                                        onPressed: () => setState(
-                                          () => _obscurePassword = !_obscurePassword,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 1),
+                                        child: Icon(
+                                          Icons.error_outline_rounded,
+                                          color: AppColors.danger,
+                                          size: 18,
                                         ),
                                       ),
-                                    ),
-                                    validator: (val) {
-                                      if (val == null || val.isEmpty) {
-                                        return 'Kata sandi wajib diisi.';
-                                      }
-                                      if (val.length < 6) {
-                                        return 'Kata sandi minimal 6 karakter.';
-                                      }
-                                      return null;
-                                    },
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          authState.error!,
+                                          style: const TextStyle(
+                                            color: AppColors.danger,
+                                            fontSize: 13,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 22),
-                                  FilledButton(
-                                    onPressed: authState.isLoading ? null : _handleLogin,
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(double.infinity, 52),
-                                    ),
-                                    child: authState.isLoading
-                                        ? const SizedBox(
-                                            height: 20,
-                                            width: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
+                                ),
+                                const SizedBox(height: 18),
+                              ],
+
+                              AutofillGroup(
+                                child: Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const Text(
+                                        'ALAMAT EMAIL',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      TextFormField(
+                                        controller: _emailCtrl,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        textInputAction: TextInputAction.next,
+                                        textCapitalization:
+                                            TextCapitalization.none,
+                                        autocorrect: false,
+                                        autofillHints: const [
+                                          AutofillHints.username,
+                                          AutofillHints.email,
+                                        ],
+                                        decoration: const InputDecoration(
+                                          hintText: 'petugas@instansi.local',
+                                          prefixIcon: Icon(
+                                            Icons.mail_outline_rounded,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        validator: (val) {
+                                          final v = val?.trim() ?? '';
+                                          if (v.isEmpty) {
+                                            return 'Email wajib diisi.';
+                                          }
+                                          if (!v.contains('@')) {
+                                            return 'Format email tidak valid.';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 16),
+                                      const Text(
+                                        'KATA SANDI',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      TextFormField(
+                                        controller: _passwordCtrl,
+                                        obscureText: _obscurePassword,
+                                        textInputAction: TextInputAction.done,
+                                        autocorrect: false,
+                                        enableSuggestions: false,
+                                        autofillHints: const [
+                                          AutofillHints.password,
+                                        ],
+                                        onFieldSubmitted: (_) => _handleLogin(),
+                                        decoration: InputDecoration(
+                                          hintText: 'Masukkan kata sandi',
+                                          prefixIcon: const Icon(
+                                            Icons.lock_outline_rounded,
+                                            size: 20,
+                                          ),
+                                          suffixIcon: IconButton(
+                                            icon: Icon(
+                                              _obscurePassword
+                                                  ? Icons
+                                                        .visibility_off_outlined
+                                                  : Icons.visibility_outlined,
+                                              size: 20,
                                             ),
-                                          )
-                                        : const Text('Masuk'),
+                                            onPressed: () => setState(
+                                              () => _obscurePassword =
+                                                  !_obscurePassword,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: (val) {
+                                          if (val == null || val.isEmpty) {
+                                            return 'Kata sandi wajib diisi.';
+                                          }
+                                          if (val.length < 6) {
+                                            return 'Kata sandi minimal 6 karakter.';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 22),
+                                      FilledButton(
+                                        onPressed: authState.isLoading
+                                            ? null
+                                            : _handleLogin,
+                                        style: FilledButton.styleFrom(
+                                          minimumSize: const Size(
+                                            double.infinity,
+                                            52,
+                                          ),
+                                        ),
+                                        child: authState.isLoading
+                                            ? const SizedBox(
+                                                height: 20,
+                                                width: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                              )
+                                            : const Text('Masuk'),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
                       ),
                       const SizedBox(height: 16),
                       FadeSlideIn(

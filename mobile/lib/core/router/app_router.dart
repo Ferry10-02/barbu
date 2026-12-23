@@ -55,22 +55,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/splash',
-        builder: (_, __) => const _SplashScreen(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (_, __) => const LoginScreen(),
-      ),
+      GoRoute(path: '/splash', builder: (_, __) => const _SplashScreen()),
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return Scaffold(
             body: navigationShell,
             bottomNavigationBar: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: Border(top: BorderSide(color: Color(0xFFE5EAF2))),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryNavy.withValues(alpha: 0.055),
+                    blurRadius: 20,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
               ),
               child: NavigationBar(
                 selectedIndex: navigationShell.currentIndex,
@@ -145,9 +146,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/evidence/:id',
-        builder: (_, state) => EvidenceDetailScreen(
-          evidenceId: state.pathParameters['id']!,
-        ),
+        builder: (_, state) =>
+            EvidenceDetailScreen(evidenceId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/evidence/:id/edit',
@@ -156,26 +156,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           existing: state.extra as EvidenceItem?,
         ),
       ),
-      GoRoute(
-        path: '/qr-scan',
-        builder: (_, __) => const QrScannerScreen(),
-      ),
-      GoRoute(
-        path: '/cases',
-        builder: (_, __) => const CasesScreen(),
-      ),
-      GoRoute(
-        path: '/locations',
-        builder: (_, __) => const LocationsScreen(),
-      ),
+      GoRoute(path: '/qr-scan', builder: (_, __) => const QrScannerScreen()),
+      GoRoute(path: '/cases', builder: (_, __) => const CasesScreen()),
+      GoRoute(path: '/locations', builder: (_, __) => const LocationsScreen()),
       GoRoute(
         path: '/notifications',
         builder: (_, __) => const NotificationsScreen(),
       ),
-      GoRoute(
-        path: '/reports',
-        builder: (_, __) => const ReportsScreen(),
-      ),
+      GoRoute(path: '/reports', builder: (_, __) => const ReportsScreen()),
     ],
   );
 

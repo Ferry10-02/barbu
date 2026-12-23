@@ -2,24 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  static const Color primaryNavy = Color(0xFF142D4E);
-  static const Color primaryNavyDark = Color(0xFF0E213A);
-  static const Color secondaryBlue = Color(0xFF245FC7);
-  static const Color accent = Color(0xFF4F8DF7);
-  static const Color softBlue = Color(0xFFEAF1FD);
-  static const Color background = Color(0xFFF3F6FB);
+  static const Color primaryNavy = Color(0xFF102A43);
+  static const Color primaryNavyDark = Color(0xFF091B2E);
+  static const Color secondaryBlue = Color(0xFF2F6FED);
+  static const Color accent = Color(0xFF51A6FF);
+  static const Color teal = Color(0xFF18A999);
+  static const Color softBlue = Color(0xFFEDF3FF);
+  static const Color background = Color(0xFFF5F7FB);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF10223C);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color success = Color(0xFF15803D);
-  static const Color warning = Color(0xFFB45309);
-  static const Color danger = Color(0xFFB91C1C);
+  static const Color textPrimary = Color(0xFF13263F);
+  static const Color textSecondary = Color(0xFF6B7A90);
+  static const Color border = Color(0xFFE6EBF2);
+  static const Color success = Color(0xFF12836B);
+  static const Color warning = Color(0xFFB86B12);
+  static const Color danger = Color(0xFFBD3C49);
 
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF142D4E), Color(0xFF1E4884)],
+    colors: [Color(0xFF102A43), Color(0xFF1C4F86), Color(0xFF2466A4)],
   );
 }
 
@@ -50,16 +51,17 @@ class AppTheme {
         displayColor: AppColors.textPrimary,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primaryNavy,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        toolbarHeight: 68,
         titleTextStyle: TextStyle(
-          fontSize: 18,
+          fontSize: 17,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
-          color: Colors.white,
+          letterSpacing: -0.35,
+          color: AppColors.textPrimary,
         ),
       ),
       cardTheme: CardThemeData(
@@ -67,30 +69,39 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE5EAF2)),
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+        ),
         hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.secondaryBlue, width: 1.6),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: AppColors.secondaryBlue,
+            width: 1.6,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.danger),
         ),
       ),
@@ -99,7 +110,9 @@ class AppTheme {
           backgroundColor: AppColors.primaryNavy,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
       ),
@@ -109,33 +122,38 @@ class AppTheme {
           minimumSize: const Size(0, 48),
           backgroundColor: AppColors.surface,
           side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 68,
+        height: 72,
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: AppColors.softBlue,
+        indicatorColor: const Color(0xFFE7EFFF),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: selected ? AppColors.secondaryBlue : AppColors.textSecondary,
-            size: 23,
+            size: selected ? 23 : 22,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? AppColors.primaryNavy : AppColors.textSecondary,
           );
         }),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFFEEF2F7), thickness: 1),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.border,
+        thickness: 1,
+      ),
     );
   }
 }
