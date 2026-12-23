@@ -6,11 +6,16 @@ import { generateOpaqueQrToken } from '../utils/export';
  * setelah migrasi SQL 001-006 dan seed.sql dijalankan di Supabase.
  */
 async function main() {
-  const defaultPassword = process.env.DEMO_USER_PASSWORD;
-  if (!defaultPassword || defaultPassword.length < 10) {
-    console.error(
-      'Set variabel DEMO_USER_PASSWORD (min 10 karakter) sebelum menjalankan seed demo.',
-    );
+  const demoPasswords = {
+    admin: process.env.DEMO_ADMIN_PASSWORD,
+    petugas: process.env.DEMO_PETUGAS_PASSWORD,
+    pimpinan: process.env.DEMO_PIMPINAN_PASSWORD,
+  };
+  const missingPasswords = Object.entries(demoPasswords)
+    .filter(([, password]) => !password)
+    .map(([role]) => role);
+  if (missingPasswords.length > 0) {
+    console.error(`Set password demo melalui environment: ${missingPasswords.join(', ')}.`);
     process.exit(1);
   }
 
@@ -18,13 +23,15 @@ async function main() {
   const demoUsers = [
     {
       email: 'admin.demo@sibarbu.local',
+      password: demoPasswords.admin!,
       full_name: 'Drs. Hendra Wijaya (DEMO Admin)',
       nip: '198502102010011001',
       role: 'admin',
       unit_kerja: 'Subbagian Pengelolaan Barang Bukti',
     },
     {
-      email: 'petugas.demo@sibarbu.local',
+      email: 'petugas@barbu.id',
+      password: demoPasswords.petugas!,
       full_name: 'Rina Kusuma, S.H. (DEMO Petugas)',
       nip: '199305152019012002',
       role: 'petugas',
@@ -32,6 +39,7 @@ async function main() {
     },
     {
       email: 'pimpinan.demo@sibarbu.local',
+      password: demoPasswords.pimpinan!,
       full_name: 'Bambang Pratama, S.H., M.H. (DEMO Pimpinan)',
       nip: '197808202003011003',
       role: 'pimpinan',
@@ -53,7 +61,7 @@ async function main() {
     if (!userId) {
       const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
         email: u.email,
-        password: defaultPassword,
+        password: u.password,
         email_confirm: true,
         user_metadata: { full_name: u.full_name },
         app_metadata: { role: u.role },
@@ -67,7 +75,7 @@ async function main() {
     } else {
       // Pastikan kata sandi demo sinkron jika user sudah terbuat sebelumnya
       await supabase.auth.admin.updateUserById(userId, {
-        password: defaultPassword,
+        password: u.password,
         email_confirm: true,
         app_metadata: { role: u.role },
       });
