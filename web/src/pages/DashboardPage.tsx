@@ -213,7 +213,13 @@ export function DashboardPage() {
           subtitle={`${pendingPct}% dari total perlu diperiksa`}
           icon={<Clock className="h-4 w-4" />}
           tone="warning"
-          onClick={() => navigate('/evidence?tab=queue')}
+          onClick={() =>
+            navigate(
+              user?.role === 'petugas'
+                ? '/evidence?status=MENUNGGU_VERIFIKASI'
+                : '/evidence?tab=queue',
+            )
+          }
         />
         <StatCard
           title="Tersimpan & Terverifikasi"

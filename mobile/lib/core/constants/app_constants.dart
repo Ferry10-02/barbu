@@ -70,6 +70,18 @@ class AppConstants {
         return 'Ditolak';
       case 'DIBATALKAN':
         return 'Dibatalkan';
+      case 'AKTIF':
+        return 'Aktif';
+      case 'PROSES_SIDANG':
+        return 'Proses Sidang';
+      case 'INKRACHT':
+        return 'Inkracht';
+      case 'ARSIP':
+        return 'Arsip';
+      case 'MENUNGGU':
+        return 'Menunggu';
+      case 'DISETUJUI':
+        return 'Disetujui';
       default:
         return status;
     }

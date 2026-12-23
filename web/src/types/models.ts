@@ -85,6 +85,7 @@ export interface EvidenceTransfer {
   handed_over_name?: string | null;
   received_by: string | null;
   received_by_name?: string | null;
+  requested_by: string;
   requested_at: string;
   confirmed_at: string | null;
   item_condition: string;

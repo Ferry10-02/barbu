@@ -6,6 +6,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../../shared/widgets/motion_widgets.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -43,6 +44,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat ringkasan laporan.';
+        _loading = false;
+      });
     }
   }
 
@@ -59,16 +66,34 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Rekapitulasi Status Pengelolaan',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                              ),
+                      FadeSlideIn(
+                        delayMs: 0,
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Image.asset(
+                                      'assets/images/ic_reports.png',
+                                      width: 38,
+                                      height: 38,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.assessment_outlined,
+                                        color: AppColors.secondaryBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Expanded(
+                                      child: Text(
+                                        'Rekapitulasi Status Pengelolaan',
+                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               const SizedBox(height: 12),
                               if ((_summary?.byStatus ?? []).isEmpty)
                                 const Text(
@@ -93,25 +118,29 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                     ),
                                   );
                                 }),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: const [
-                              Icon(Icons.info_outline, color: AppColors.secondaryBlue),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Ekspor lengkap CSV dan PDF tersedia melalui Web Admin SI-BARBU untuk peran Admin dan Pimpinan.',
-                                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      const FadeSlideIn(
+                        delayMs: 120,
+                        child: Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Row(
+                              children: [
+                                Icon(Icons.info_outline, color: AppColors.secondaryBlue),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Ekspor lengkap CSV dan PDF tersedia melalui Web Admin SI-BARBU untuk peran Admin dan Pimpinan.',
+                                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

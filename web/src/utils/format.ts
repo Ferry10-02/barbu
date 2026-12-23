@@ -74,6 +74,8 @@ export function statusLabel(status: string): string {
     SELESAI: 'Selesai',
     DIAJUKAN: 'Diajukan',
     MENUNGGU_KONFIRMASI: 'Menunggu Konfirmasi',
+    MENUNGGU: 'Menunggu',
+    DISETUJUI: 'Disetujui',
     DITOLAK: 'Ditolak',
     DIBATALKAN: 'Dibatalkan',
     AKTIF: 'Aktif',

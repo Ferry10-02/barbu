@@ -46,15 +46,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> restoreSession() async {
     final token = await _storage.getAccessToken();
+    if (!mounted) return;
     if (token == null || token.isEmpty) {
       state = state.copyWith(isInitializing: false, clearUser: true);
       return;
     }
     try {
       final profile = await _api.getMe();
+      if (!mounted) return;
       state = state.copyWith(isInitializing: false, user: profile, clearError: true);
     } catch (_) {
       await _storage.clear();
+      if (!mounted) return;
       state = state.copyWith(isInitializing: false, clearUser: true);
     }
   }
@@ -67,6 +70,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
       );
+      if (!mounted) return false;
       state = state.copyWith(
         isInitializing: false,
         isLoading: false,
@@ -75,9 +79,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } on ApiException catch (e) {
+      if (!mounted) return false;
       state = state.copyWith(isLoading: false, error: e.message);
       return false;
     } catch (e) {
+      if (!mounted) return false;
       state = state.copyWith(
         isLoading: false,
         error: 'Gagal masuk. Periksa koneksi jaringan Anda.',
@@ -88,12 +94,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     await _storage.clear();
+    if (!mounted) return;
     state = const AuthState(isInitializing: false);
+  }
+
+  void handleSessionExpired() {
+    if (!mounted) return;
+    if (state.isAuthenticated) {
+      state = const AuthState(
+        isInitializing: false,
+        error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+      );
+    }
   }
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final api = ref.watch(apiClientProvider);
   final storage = ref.watch(tokenStorageProvider);
-  return AuthNotifier(api, storage);
+  final notifier = AuthNotifier(api, storage);
+
+  ref.listen<int>(sessionExpiredSignalProvider, (prev, next) {
+    if (prev != null && next != prev) {
+      notifier.handleSessionExpired();
+    }
+  });
+
+  return notifier;
 });

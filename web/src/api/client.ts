@@ -68,7 +68,27 @@ interface ApiEnvelope<T> {
   message?: string;
   data: T;
   meta?: PaginationMeta;
-  error?: { code?: string; message?: string };
+  error?: { code?: string; message?: string; details?: Record<string, string[]> };
+}
+
+type SessionExpiredListener = () => void;
+let onSessionExpired: SessionExpiredListener | null = null;
+export function setSessionExpiredHandler(listener: SessionExpiredListener | null): void {
+  onSessionExpired = listener;
+}
+
+function formatErrorMessage(json: ApiEnvelope<unknown> | null, status: number): string {
+  const base = json?.error?.message || json?.message || `Permintaan gagal (HTTP ${status}).`;
+  const details = json?.error?.details;
+  if (details && typeof details === 'object') {
+    const firstMsgs = Object.values(details)
+      .flat()
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    if (firstMsgs.length > 0) {
+      return `${base} (${firstMsgs.slice(0, 2).join(' ')})`;
+    }
+  }
+  return base;
 }
 
 function buildQuery(params?: Record<string, string | number | boolean | undefined | null>): string {
@@ -157,6 +177,7 @@ async function request<T>(
       return request<T>(path, options, false);
     }
     setStoredSession(null);
+    onSessionExpired?.();
   }
 
   let json: ApiEnvelope<T> | null = null;
@@ -168,7 +189,7 @@ async function request<T>(
 
   if (!res.ok || !json?.success) {
     throw new ApiError(
-      json?.error?.message || json?.message || `Permintaan gagal (HTTP ${res.status}).`,
+      formatErrorMessage(json, res.status),
       res.status,
       json?.error?.code,
     );
@@ -214,6 +235,17 @@ export const api = {
     request<EvidenceItem>('/evidence', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  updateEvidence: (id: string, payload: Record<string, unknown>) =>
+    request<EvidenceItem>(`/evidence/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  submitEvidence: (id: string) =>
+    request<EvidenceItem>(`/evidence/${id}/submit`, {
+      method: 'POST',
     }),
 
   uploadEvidencePhoto: (evidenceId: string, file: File, caption?: string) => {
@@ -314,6 +346,12 @@ export const api = {
 
   rejectTransfer: (id: string, reason: string) =>
     request<EvidenceTransfer>(`/transfers/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  cancelTransfer: (id: string, reason?: string) =>
+    request<EvidenceTransfer>(`/transfers/${id}/cancel`, {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),

@@ -5,6 +5,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../../shared/widgets/motion_widgets.dart';
 
 class LocationsScreen extends ConsumerStatefulWidget {
   const LocationsScreen({super.key});
@@ -42,6 +43,12 @@ class _LocationsScreenState extends ConsumerState<LocationsScreen> {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat daftar lokasi penyimpanan.';
+        _loading = false;
+      });
     }
   }
 
@@ -67,29 +74,37 @@ class _LocationsScreenState extends ConsumerState<LocationsScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (_, idx) {
                           final loc = _locations[idx];
-                          return Card(
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(14),
-                              leading: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryNavy.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(10),
+                          return FadeSlideIn(
+                            delayMs: (idx * 45).clamp(0, 320),
+                            child: Card(
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.all(14),
+                                leading: Image.asset(
+                                  'assets/images/ic_locations.png',
+                                  width: 44,
+                                  height: 44,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryNavy.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.warehouse_outlined,
+                                      color: AppColors.primaryNavy,
+                                    ),
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.warehouse_outlined,
-                                  color: AppColors.primaryNavy,
+                                title: Text(
+                                  '${loc.code} — ${loc.name}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
                                 ),
-                              ),
-                              title: Text(
-                                '${loc.code} — ${loc.name}',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  '${loc.building} • ${loc.room}${loc.rack != null ? ' • ${loc.rack}' : ''}\nKapasitas: ${loc.capacity} unit',
-                                  style: const TextStyle(fontSize: 12.5),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '${loc.building} • ${loc.room}${loc.rack != null ? ' • ${loc.rack}' : ''}\nKapasitas: ${loc.capacity} unit',
+                                    style: const TextStyle(fontSize: 12.5),
+                                  ),
                                 ),
                               ),
                             ),

@@ -83,7 +83,10 @@ export function TransfersPage() {
       }
       setVerifiedItems(evRes.data);
       setLocations(locRes.data);
-      setDirectory(dirRes.data);
+      const eligibleReceivers = dirRes.data.filter(
+        (u) => (u.role === 'petugas' || u.role === 'admin') && u.id !== user?.id,
+      );
+      setDirectory(eligibleReceivers);
 
       const firstEv = evRes.data[0];
       const altLocation =
@@ -92,7 +95,7 @@ export function TransfersPage() {
       setForm({
         evidence_id: firstEv.id,
         to_location_id: altLocation?.id ?? '',
-        received_by: dirRes.data[0]?.id ?? '',
+        received_by: eligibleReceivers[0]?.id ?? '',
         item_condition: firstEv.current_condition || 'BAIK',
         notes: '',
       });
@@ -134,12 +137,30 @@ export function TransfersPage() {
   };
 
   const handleConfirm = async (t: EvidenceTransfer) => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await api.confirmTransfer(t.id);
       showToast('Serah terima barang bukti berhasil dikonfirmasi.');
       load();
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Gagal mengonfirmasi perpindahan.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancel = async (t: EvidenceTransfer) => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await api.cancelTransfer(t.id, 'Dibatalkan melalui Web Admin.');
+      showToast('Pengajuan perpindahan dibatalkan.');
+      load();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Gagal membatalkan perpindahan.', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -149,6 +170,8 @@ export function TransfersPage() {
       showToast('Alasan penolakan minimal 5 karakter.', 'error');
       return;
     }
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await api.rejectTransfer(rejectTarget.id, rejectReason.trim());
       showToast('Pengajuan perpindahan ditolak.');
@@ -157,6 +180,8 @@ export function TransfersPage() {
       load();
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Gagal menolak perpindahan.', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -217,7 +242,9 @@ export function TransfersPage() {
               <tbody className="divide-y divide-slate-100">
                 {items.map((t) => {
                   const pending = t.status === 'DIAJUKAN' || t.status === 'MENUNGGU_KONFIRMASI';
-                  const canDecide = pending && (isAdmin || t.received_by === user?.id);
+                  const canDecide =
+                    pending && (isAdmin || (user?.role === 'petugas' && t.received_by === user?.id));
+                  const canCancel = pending && (isAdmin || t.requested_by === user?.id);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3.5 font-medium text-ink-primary">
@@ -242,22 +269,38 @@ export function TransfersPage() {
                         <StatusBadge status={t.status} />
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        {canDecide ? (
+                        {canDecide || canCancel ? (
                           <div className="inline-flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleConfirm(t)}
-                              className="text-xs font-semibold text-status-success hover:underline"
-                            >
-                              Konfirmasi
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRejectTarget(t)}
-                              className="text-xs font-semibold text-status-danger hover:underline"
-                            >
-                              Tolak
-                            </button>
+                            {canDecide && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => handleConfirm(t)}
+                                  className="text-xs font-semibold text-status-success hover:underline disabled:opacity-50"
+                                >
+                                  Konfirmasi
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => setRejectTarget(t)}
+                                  className="text-xs font-semibold text-status-danger hover:underline disabled:opacity-50"
+                                >
+                                  Tolak
+                                </button>
+                              </>
+                            )}
+                            {canCancel && (
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => handleCancel(t)}
+                                className="text-xs font-semibold text-ink-secondary hover:underline disabled:opacity-50"
+                              >
+                                Batalkan
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400">-</span>
@@ -392,11 +435,18 @@ export function TransfersPage() {
             className="input-field"
           />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setRejectTarget(null)} className="btn-secondary">
+            <button
+              type="button"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectReason('');
+              }}
+              className="btn-secondary"
+            >
               Batal
             </button>
-            <button type="submit" className="btn-danger">
-              Tolak Perpindahan
+            <button type="submit" disabled={submitting} className="btn-danger">
+              {submitting ? 'Memproses...' : 'Tolak Perpindahan'}
             </button>
           </div>
         </form>

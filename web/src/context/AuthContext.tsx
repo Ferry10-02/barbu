@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, getStoredToken, setStoredSession } from '../api/client';
+import {
+  api,
+  getStoredToken,
+  setSessionExpiredHandler,
+  setStoredSession,
+} from '../api/client';
 import { UserProfile } from '../types/models';
 
 interface AuthContextValue {
@@ -14,6 +19,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setUser(null);
+    });
+    return () => setSessionExpiredHandler(null);
+  }, []);
 
   useEffect(() => {
     const token = getStoredToken();

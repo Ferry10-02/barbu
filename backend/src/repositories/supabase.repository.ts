@@ -33,6 +33,11 @@ import {
 const ALLOWED_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
+function sanitizeSearchTerm(raw: string): string {
+  // Strip PostgREST pattern & logic-tree delimiters to prevent filter injection.
+  return raw.replace(/[%_,().*]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function buildMeta(page: number, limit: number, total: number): PaginationMeta {
   return {
     page,
@@ -76,7 +81,7 @@ export class SupabaseRepository implements SibarbuRepository {
     afterData: Record<string, unknown> | null,
     ctx: RequestActorContext,
   ): Promise<void> {
-    await this.db.from('audit_logs').insert({
+    const { error } = await this.db.from('audit_logs').insert({
       actor_id: actor.id,
       actor_role: actor.role,
       action,
@@ -88,6 +93,9 @@ export class SupabaseRepository implements SibarbuRepository {
       ip_address: ctx.ipAddress,
       user_agent: ctx.userAgent,
     });
+    if (error) {
+      throw mapPgError(error, 'Gagal mencatat log audit sistem.');
+    }
   }
 
   async checkDatabaseHealth(): Promise<boolean> {
@@ -119,8 +127,8 @@ export class SupabaseRepository implements SibarbuRepository {
     if (params.role) query = query.eq('role', params.role);
     if (typeof params.is_active === 'boolean') query = query.eq('is_active', params.is_active);
     if (params.search) {
-      const s = params.search.replace(/[%_]/g, '');
-      query = query.or(`full_name.ilike.%${s}%,email.ilike.%${s}%,nip.ilike.%${s}%`);
+      const s = sanitizeSearchTerm(params.search);
+      if (s) query = query.or(`full_name.ilike.%${s}%,email.ilike.%${s}%,nip.ilike.%${s}%`);
     }
 
     const from = (params.page - 1) * params.limit;
@@ -238,8 +246,8 @@ export class SupabaseRepository implements SibarbuRepository {
     let query = this.db.from('storage_locations').select('*', { count: 'exact' });
     if (typeof params.is_active === 'boolean') query = query.eq('is_active', params.is_active);
     if (params.search) {
-      const s = params.search.replace(/[%_]/g, '');
-      query = query.or(`code.ilike.%${s}%,name.ilike.%${s}%,building.ilike.%${s}%,room.ilike.%${s}%`);
+      const s = sanitizeSearchTerm(params.search);
+      if (s) query = query.or(`code.ilike.%${s}%,name.ilike.%${s}%,building.ilike.%${s}%,room.ilike.%${s}%`);
     }
     const from = (params.page - 1) * params.limit;
     const to = from + params.limit - 1;
@@ -338,8 +346,8 @@ export class SupabaseRepository implements SibarbuRepository {
     let query = this.db.from('cases').select('*', { count: 'exact' });
     if (params.status) query = query.eq('status', params.status);
     if (params.search) {
-      const s = params.search.replace(/[%_]/g, '');
-      query = query.or(`case_reference_number.ilike.%${s}%,title.ilike.%${s}%,handling_unit.ilike.%${s}%`);
+      const s = sanitizeSearchTerm(params.search);
+      if (s) query = query.or(`case_reference_number.ilike.%${s}%,title.ilike.%${s}%,handling_unit.ilike.%${s}%`);
     }
     const from = (params.page - 1) * params.limit;
     const to = from + params.limit - 1;
@@ -505,10 +513,12 @@ export class SupabaseRepository implements SibarbuRepository {
     if (query.date_from) qb = qb.gte('received_date', query.date_from);
     if (query.date_to) qb = qb.lte('received_date', query.date_to);
     if (query.search) {
-      const s = query.search.replace(/[%_]/g, '');
-      qb = qb.or(
-        `registration_code.ilike.%${s}%,name.ilike.%${s}%,case_reference_number.ilike.%${s}%,description.ilike.%${s}%`,
-      );
+      const s = sanitizeSearchTerm(query.search);
+      if (s) {
+        qb = qb.or(
+          `registration_code.ilike.%${s}%,name.ilike.%${s}%,case_reference_number.ilike.%${s}%,description.ilike.%${s}%`,
+        );
+      }
     }
 
     const sortBy = query.sort_by ?? 'created_at';
@@ -625,7 +635,7 @@ export class SupabaseRepository implements SibarbuRepository {
     if (error) throw mapPgError(error, 'Gagal menyimpan barang bukti baru.');
 
     if (input.submit_immediately) {
-      await this.db.from('verification_records').insert({
+      const { error: verErr } = await this.db.from('verification_records').insert({
         evidence_id: data.id,
         action: 'DIAJUKAN',
         previous_status: 'DRAFT',
@@ -633,6 +643,7 @@ export class SupabaseRepository implements SibarbuRepository {
         reason: 'Pengajuan verifikasi langsung saat pendaftaran.',
         actor_id: actor.id,
       });
+      if (verErr) throw mapPgError(verErr, 'Gagal mencatat riwayat pengajuan verifikasi.');
     }
 
     await this.writeAudit(
@@ -677,8 +688,13 @@ export class SupabaseRepository implements SibarbuRepository {
     if (input.category !== undefined) updatePayload.category = input.category.trim();
     if (input.description !== undefined) updatePayload.description = input.description.trim();
     if (input.case_id !== undefined) updatePayload.case_id = input.case_id;
-    if (input.case_reference_number !== undefined)
+    if (input.case_reference_number !== undefined) {
       updatePayload.case_reference_number = input.case_reference_number;
+    } else if (input.case_id) {
+      const c = await this.getCaseById(input.case_id);
+      if (!c) throw new AppError(400, 'CASE_NOT_FOUND', 'Referensi perkara yang dipilih tidak ditemukan.');
+      updatePayload.case_reference_number = c.case_reference_number;
+    }
     if (input.received_date !== undefined) updatePayload.received_date = input.received_date;
     if (input.initial_condition !== undefined) updatePayload.initial_condition = input.initial_condition;
     if (input.current_condition !== undefined) updatePayload.current_condition = input.current_condition;
@@ -690,9 +706,17 @@ export class SupabaseRepository implements SibarbuRepository {
       .from('evidence_items')
       .update(updatePayload)
       .eq('id', id)
+      .in('management_status', ['DRAFT', 'PERLU_PERBAIKAN'])
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw mapPgError(error, 'Gagal memperbarui data barang bukti.');
+    if (!data) {
+      throw new AppError(
+        409,
+        'EVIDENCE_LOCKED',
+        'Status barang bukti telah berubah. Muat ulang halaman sebelum menyimpan.',
+      );
+    }
 
     await this.writeAudit(
       actor,
@@ -733,11 +757,19 @@ export class SupabaseRepository implements SibarbuRepository {
       .from('evidence_items')
       .update({ management_status: 'MENUNGGU_VERIFIKASI' })
       .eq('id', id)
+      .in('management_status', ['DRAFT', 'PERLU_PERBAIKAN'])
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw mapPgError(error, 'Gagal mengajukan barang bukti untuk verifikasi.');
+    if (!data) {
+      throw new AppError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        'Status barang bukti telah berubah. Muat ulang data terlebih dahulu.',
+      );
+    }
 
-    await this.db.from('verification_records').insert({
+    const { error: verErr } = await this.db.from('verification_records').insert({
       evidence_id: id,
       action: 'DIAJUKAN',
       previous_status: existing.management_status,
@@ -745,6 +777,7 @@ export class SupabaseRepository implements SibarbuRepository {
       reason: 'Diajukan untuk pemeriksaan verifikasi admin.',
       actor_id: actor.id,
     });
+    if (verErr) throw mapPgError(verErr, 'Gagal mencatat riwayat pengajuan verifikasi.');
 
     await this.writeAudit(
       actor,
@@ -797,9 +830,13 @@ export class SupabaseRepository implements SibarbuRepository {
         .limit(50),
     ]);
 
+    const enrichedTransfers = await this.enrichTransfers(
+      (trRes.data as EvidenceTransfer[]) ?? [],
+    );
+
     return {
       verifications: (verRes.data as VerificationRecord[]) ?? [],
-      transfers: (trRes.data as EvidenceTransfer[]) ?? [],
+      transfers: enrichedTransfers,
       corrections: (corrRes.data as CorrectionRequest[]) ?? [],
       audits: (audRes.data as AuditLog[]) ?? [],
     };
@@ -861,7 +898,10 @@ export class SupabaseRepository implements SibarbuRepository {
       .select('*')
       .single();
 
-    if (error) throw mapPgError(error, 'Gagal menyimpan metadata foto barang bukti.');
+    if (error) {
+      await this.db.storage.from(env.SUPABASE_STORAGE_BUCKET).remove([storagePath]);
+      throw mapPgError(error, 'Gagal menyimpan metadata foto barang bukti.');
+    }
 
     const { data: signed } = await this.db.storage
       .from(env.SUPABASE_STORAGE_BUCKET)
@@ -929,8 +969,8 @@ export class SupabaseRepository implements SibarbuRepository {
       .eq('management_status', 'MENUNGGU_VERIFIKASI');
 
     if (params.search) {
-      const s = params.search.replace(/[%_]/g, '');
-      qb = qb.or(`registration_code.ilike.%${s}%,name.ilike.%${s}%,case_reference_number.ilike.%${s}%`);
+      const s = sanitizeSearchTerm(params.search);
+      if (s) qb = qb.or(`registration_code.ilike.%${s}%,name.ilike.%${s}%,case_reference_number.ilike.%${s}%`);
     }
 
     const from = (params.page - 1) * params.limit;
@@ -998,7 +1038,7 @@ export class SupabaseRepository implements SibarbuRepository {
       .single();
     if (error) throw mapPgError(error, 'Gagal membuat pengajuan koreksi.');
 
-    await this.db.from('verification_records').insert({
+    const { error: verErr } = await this.db.from('verification_records').insert({
       evidence_id: evidenceId,
       action: 'KOREKSI_DIAJUKAN',
       previous_status: item.management_status,
@@ -1007,6 +1047,7 @@ export class SupabaseRepository implements SibarbuRepository {
       correction_payload: input.proposed_changes,
       actor_id: actor.id,
     });
+    if (verErr) throw mapPgError(verErr, 'Gagal mencatat riwayat pengajuan koreksi.');
 
     await this.writeAudit(
       actor,
@@ -1129,6 +1170,9 @@ export class SupabaseRepository implements SibarbuRepository {
     actor: UserProfile,
     ctx: RequestActorContext,
   ): Promise<EvidenceTransfer> {
+    const item = await this.getEvidenceById(input.evidence_id, actor);
+    if (!item) throw new AppError(404, 'EVIDENCE_NOT_FOUND', 'Barang bukti tidak ditemukan.');
+
     const { data, error } = await this.db.rpc('create_transfer_tx', {
       p_evidence_id: input.evidence_id,
       p_to_location_id: input.to_location_id,
@@ -1210,14 +1254,24 @@ export class SupabaseRepository implements SibarbuRepository {
         confirmed_at: new Date().toISOString(),
       })
       .eq('id', transferId)
+      .in('status', ['DIAJUKAN', 'MENUNGGU_KONFIRMASI'])
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw mapPgError(error, 'Gagal membatalkan perpindahan.');
+    if (!data) {
+      throw new AppError(
+        409,
+        'TRANSFER_FINALIZED',
+        'Transaksi perpindahan sudah selesai diproses oleh pihak lain.',
+      );
+    }
 
-    await this.db
+    const { error: evUpdateErr } = await this.db
       .from('evidence_items')
       .update({ management_status: 'TERVERIFIKASI' })
-      .eq('id', existing.evidence_id);
+      .eq('id', existing.evidence_id)
+      .eq('management_status', 'DALAM_PERPINDAHAN');
+    if (evUpdateErr) throw mapPgError(evUpdateErr, 'Gagal mengembalikan status barang bukti.');
 
     await this.writeAudit(
       actor,
@@ -1243,7 +1297,16 @@ export class SupabaseRepository implements SibarbuRepository {
   ): Promise<DashboardSummary> {
     let qb = this.db.from('evidence_items').select('*').eq('is_deleted', false);
     if (actor.role === 'petugas') {
-      qb = qb.eq('recorded_by', actor.id);
+      const { data: transferLinks } = await this.db
+        .from('evidence_transfers')
+        .select('evidence_id')
+        .or(`handed_over_by.eq.${actor.id},received_by.eq.${actor.id},requested_by.eq.${actor.id}`);
+      const linkedIds = [...new Set((transferLinks ?? []).map((t) => t.evidence_id))];
+      if (linkedIds.length > 0) {
+        qb = qb.or(`recorded_by.eq.${actor.id},id.in.(${linkedIds.join(',')})`);
+      } else {
+        qb = qb.eq('recorded_by', actor.id);
+      }
     }
     if (params.date_from) qb = qb.gte('received_date', params.date_from);
     if (params.date_to) qb = qb.lte('received_date', params.date_to);

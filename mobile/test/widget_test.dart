@@ -22,11 +22,13 @@ void main() {
       ),
     );
 
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('SI-BARBU'), findsOneWidget);
     expect(find.text('Masuk ke Akun Petugas'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Email wajib diisi.'), findsOneWidget);
     expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);

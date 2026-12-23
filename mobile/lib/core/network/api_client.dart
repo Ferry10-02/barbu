@@ -8,16 +8,28 @@ import '../../shared/services/token_storage.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
 
+/// Counter signal incremented whenever token refresh fails so AuthNotifier
+/// can synchronize state and redirect to `/login` without circular providers.
+final sessionExpiredSignalProvider = StateProvider<int>((ref) => 0);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(tokenStorageProvider);
-  return ApiClient(storage);
+  return ApiClient(
+    storage,
+    onSessionExpired: () {
+      ref.read(sessionExpiredSignalProvider.notifier).state++;
+    },
+  );
 });
 
 class ApiClient {
   final TokenStorage _tokenStorage;
+  final void Function()? _onSessionExpired;
   late final Dio _dio;
+  Future<String?>? _refreshInFlight;
 
-  ApiClient(this._tokenStorage) {
+  ApiClient(this._tokenStorage, {void Function()? onSessionExpired})
+      : _onSessionExpired = onSessionExpired {
     _dio = Dio(
       BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
@@ -48,29 +60,24 @@ class ApiClient {
               !alreadyRetried &&
               !path.contains('/auth/login') &&
               !path.contains('/auth/refresh')) {
-            final refreshToken = await _tokenStorage.getRefreshToken();
-            if (refreshToken != null && refreshToken.isNotEmpty) {
+            final newAccess = await _refreshAccessToken();
+            if (newAccess != null && newAccess.isNotEmpty) {
+              // Dio 5 FormData streams cannot be reused once finalized;
+              // callers such as uploadEvidencePhoto handle rebuilding FormData.
+              if (err.requestOptions.data is FormData) {
+                err.requestOptions.extra['tokenRefreshed'] = true;
+                return handler.next(err);
+              }
               try {
-                final refreshDio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl));
-                final res = await refreshDio.post(
-                  '/auth/refresh',
-                  data: {'refresh_token': refreshToken},
-                );
-                final data = res.data['data'] as Map<String, dynamic>;
-                final newAccess = data['access_token'].toString();
-                final newRefresh = data['refresh_token'].toString();
-                await _tokenStorage.saveTokens(
-                  accessToken: newAccess,
-                  refreshToken: newRefresh,
-                );
-
                 final retryOpts = err.requestOptions;
                 retryOpts.extra['retried'] = true;
                 retryOpts.headers['Authorization'] = 'Bearer $newAccess';
                 final retryRes = await _dio.fetch(retryOpts);
                 return handler.resolve(retryRes);
+              } on DioException catch (retryErr) {
+                return handler.next(retryErr);
               } catch (_) {
-                await _tokenStorage.clear();
+                return handler.next(err);
               }
             }
           }
@@ -80,12 +87,70 @@ class ApiClient {
     );
   }
 
+  /// Single-flight refresh token exchange to prevent concurrent 401 races
+  /// from invalidating rotated Supabase refresh tokens.
+  Future<String?> _refreshAccessToken() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+
+    final future = () async {
+      final refreshToken = await _tokenStorage.getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        await _tokenStorage.clear();
+        _onSessionExpired?.call();
+        return null;
+      }
+
+      try {
+        final refreshDio = Dio(
+          BaseOptions(
+            baseUrl: AppConfig.apiBaseUrl,
+            connectTimeout: AppConfig.connectTimeout,
+            receiveTimeout: AppConfig.receiveTimeout,
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+          ),
+        );
+        final res = await refreshDio.post(
+          '/auth/refresh',
+          data: {'refresh_token': refreshToken},
+        );
+        final data = res.data['data'] as Map<String, dynamic>;
+        final newAccess = data['access_token'].toString();
+        final newRefresh = data['refresh_token'].toString();
+        await _tokenStorage.saveTokens(
+          accessToken: newAccess,
+          refreshToken: newRefresh,
+        );
+        return newAccess;
+      } catch (_) {
+        await _tokenStorage.clear();
+        _onSessionExpired?.call();
+        return null;
+      } finally {
+        _refreshInFlight = null;
+      }
+    }();
+
+    _refreshInFlight = future;
+    return future;
+  }
+
   Future<T> _request<T>(Future<Response<dynamic>> Function() call, T Function(dynamic) mapper) async {
     try {
       final res = await call();
       return mapper(res.data);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        code: 'PARSE_ERROR',
+        message: 'Format respons server tidak valid. Silakan coba lagi.',
+      );
     }
   }
 
@@ -179,8 +244,9 @@ class ApiClient {
   }
 
   Future<EvidenceItem> lookupByQrToken(String qrToken) {
+    final encoded = Uri.encodeComponent(qrToken.trim());
     return _request(
-      () => _dio.get('/evidence/qr/$qrToken'),
+      () => _dio.get('/evidence/qr/$encoded'),
       (body) => EvidenceItem.fromJson(body['data'] as Map<String, dynamic>),
     );
   }
@@ -226,25 +292,46 @@ class ApiClient {
     required String fileName,
     required String mimeType,
     String? caption,
-  }) {
+  }) async {
     final parts = mimeType.split('/');
-    final formData = FormData.fromMap({
-      'photo': MultipartFile.fromBytes(
-        bytes,
-        filename: fileName,
-        contentType: MediaType(parts.first, parts.length > 1 ? parts[1] : 'jpeg'),
-      ),
-      if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
-    });
+    FormData buildFormData() => FormData.fromMap({
+          'photo': MultipartFile.fromBytes(
+            bytes,
+            filename: fileName,
+            contentType: MediaType(parts.first, parts.length > 1 ? parts[1] : 'jpeg'),
+          ),
+          if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
+        });
 
-    return _request(
-      () => _dio.post(
-        '/evidence/$evidenceId/photos',
-        data: formData,
-        options: Options(contentType: 'multipart/form-data'),
-      ),
-      (body) => EvidencePhoto.fromJson(body['data'] as Map<String, dynamic>),
-    );
+    Future<Response<dynamic>> sendOnce({required bool retried}) => _dio.post(
+          '/evidence/$evidenceId/photos',
+          data: buildFormData(),
+          options: Options(
+            contentType: 'multipart/form-data',
+            extra: {'retried': retried},
+          ),
+        );
+
+    try {
+      final res = await sendOnce(retried: false);
+      return EvidencePhoto.fromJson(res.data['data'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401 &&
+          e.requestOptions.extra['tokenRefreshed'] == true) {
+        return _request(
+          () => sendOnce(retried: true),
+          (body) => EvidencePhoto.fromJson(body['data'] as Map<String, dynamic>),
+        );
+      }
+      throw ApiException.fromDio(e);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        code: 'PARSE_ERROR',
+        message: 'Format respons unggah foto tidak valid.',
+      );
+    }
   }
 
   Future<({List<VerificationRecord> verifications, List<EvidenceTransfer> transfers})>

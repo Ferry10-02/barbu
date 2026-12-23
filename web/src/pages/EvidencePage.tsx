@@ -95,10 +95,12 @@ export function EvidencePage() {
     const urlSearch = searchParams.get('search');
     const urlTab = searchParams.get('tab');
     const urlStatus = searchParams.get('status');
-    if (urlSearch !== null) setSearch(urlSearch);
-    if (urlTab === 'queue') setTab('queue');
-    if (urlStatus !== null) setStatus(urlStatus);
-  }, [searchParams]);
+    const canViewQueue = user?.role === 'admin' || user?.role === 'pimpinan';
+    setSearch(urlSearch ?? '');
+    setStatus(urlStatus ?? '');
+    setTab(urlTab === 'queue' && canViewQueue ? 'queue' : 'all');
+    setPage(1);
+  }, [searchParams, user?.role]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -701,14 +703,47 @@ export function EvidencePage() {
         footer={
           detail &&
           ((isAdmin && detail.management_status === 'MENUNGGU_VERIFIKASI') ||
-            (canCreate && detail.management_status === 'TERVERIFIKASI')) ? (
+            (canCreate &&
+              ['DRAFT', 'PERLU_PERBAIKAN', 'TERVERIFIKASI'].includes(detail.management_status))) ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-ink-secondary">
                 {detail.management_status === 'MENUNGGU_VERIFIKASI'
                   ? 'Keputusan verifikasi tercatat permanen di log audit.'
-                  : 'Data terverifikasi terkunci; perubahan melalui koreksi resmi.'}
+                  : detail.management_status === 'TERVERIFIKASI'
+                    ? 'Data terverifikasi terkunci; perubahan melalui koreksi resmi.'
+                    : 'Data belum terverifikasi dan siap diajukan ke Administrator.'}
               </span>
               <div className="flex flex-wrap gap-2">
+                {canCreate &&
+                  ['DRAFT', 'PERLU_PERBAIKAN'].includes(detail.management_status) &&
+                  (isAdmin || detail.recorded_by === user?.id) && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={async () => {
+                        setSubmitting(true);
+                        try {
+                          await api.submitEvidence(detail.id);
+                          showToast('Barang bukti berhasil diajukan untuk verifikasi.');
+                          await openDetail(detail.id);
+                          loadData();
+                        } catch (err) {
+                          showToast(
+                            err instanceof ApiError
+                              ? err.message
+                              : 'Gagal mengajukan verifikasi.',
+                            'error',
+                          );
+                        } finally {
+                          setSubmitting(false);
+                        }
+                      }}
+                      className="btn-primary text-xs py-2"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Ajukan Verifikasi
+                    </button>
+                  )}
                 {canCreate && detail.management_status === 'TERVERIFIKASI' && (
                   <button
                     type="button"
@@ -1118,7 +1153,14 @@ export function EvidencePage() {
             placeholder="Tuliskan bagian data atau foto dokumentasi yang perlu diperbaiki..."
           />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setReturnTarget(null)} className="btn-secondary">
+            <button
+              type="button"
+              onClick={() => {
+                setReturnTarget(null);
+                setReturnReason('');
+              }}
+              className="btn-secondary"
+            >
               Batal
             </button>
             <button

@@ -45,6 +45,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
       if (mounted) {
         showAppToast(context, 'QR code tidak valid atau gagal diverifikasi.', isError: true);
       }
+      await Future.delayed(const Duration(seconds: 2));
       if (mounted) setState(() => _processing = false);
     }
   }

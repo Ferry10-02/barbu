@@ -9,8 +9,9 @@ import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
 
 class EvidenceFormScreen extends ConsumerStatefulWidget {
+  final String? evidenceId;
   final EvidenceItem? existing;
-  const EvidenceFormScreen({super.key, this.existing});
+  const EvidenceFormScreen({super.key, this.evidenceId, this.existing});
 
   @override
   ConsumerState<EvidenceFormScreen> createState() => _EvidenceFormScreenState();
@@ -30,32 +31,46 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
   String? _selectedCaseId;
   bool _submitImmediately = true;
 
+  EvidenceItem? _loadedExisting;
   List<StorageLocation> _locations = [];
   List<CaseRecord> _cases = [];
   bool _loadingRefs = true;
+  String? _loadError;
   bool _saving = false;
 
-  bool get _isEdit => widget.existing != null;
+  EvidenceItem? get _effectiveExisting => _loadedExisting ?? widget.existing;
+  bool get _isEdit => widget.existing != null || widget.evidenceId != null;
+
+  List<String> get _availableCategories {
+    if (AppConstants.evidenceCategories.contains(_category)) {
+      return AppConstants.evidenceCategories;
+    }
+    return [_category, ...AppConstants.evidenceCategories];
+  }
+
+  void _populateFromExisting(EvidenceItem ex) {
+    _nameCtrl.text = ex.name;
+    _descCtrl.text = ex.description;
+    _notesCtrl.text = ex.notes ?? '';
+    _caseRefCtrl.text = ex.caseReferenceNumber ?? '';
+    _category = ex.category.trim().isNotEmpty
+        ? ex.category.trim()
+        : AppConstants.evidenceCategories.first;
+    _condition = AppConstants.evidenceConditions.contains(ex.initialCondition)
+        ? ex.initialCondition
+        : AppConstants.evidenceConditions.first;
+    _receivedDate = DateTime.tryParse(ex.receivedDate) ?? DateTime.now();
+    _selectedLocationId = ex.storageLocationId;
+    _selectedCaseId = ex.caseId;
+    _submitImmediately = false;
+  }
 
   @override
   void initState() {
     super.initState();
     final ex = widget.existing;
     if (ex != null) {
-      _nameCtrl.text = ex.name;
-      _descCtrl.text = ex.description;
-      _notesCtrl.text = ex.notes ?? '';
-      _caseRefCtrl.text = ex.caseReferenceNumber ?? '';
-      _category = AppConstants.evidenceCategories.contains(ex.category)
-          ? ex.category
-          : AppConstants.evidenceCategories.first;
-      _condition = AppConstants.evidenceConditions.contains(ex.initialCondition)
-          ? ex.initialCondition
-          : AppConstants.evidenceConditions.first;
-      _receivedDate = DateTime.tryParse(ex.receivedDate) ?? DateTime.now();
-      _selectedLocationId = ex.storageLocationId;
-      _selectedCaseId = ex.caseId;
-      _submitImmediately = false;
+      _populateFromExisting(ex);
     }
     _loadReferences();
   }
@@ -70,17 +85,42 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
   }
 
   Future<void> _loadReferences() async {
+    setState(() {
+      _loadingRefs = true;
+      _loadError = null;
+    });
     try {
       final api = ref.read(apiClientProvider);
-      final results = await Future.wait([api.listLocations(), api.listCases()]);
+      final futures = <Future<dynamic>>[api.listLocations(), api.listCases()];
+      final needsExistingFetch = widget.existing == null && widget.evidenceId != null;
+      if (needsExistingFetch) {
+        futures.add(api.getEvidenceDetail(widget.evidenceId!));
+      }
+
+      final results = await Future.wait(futures);
       if (!mounted) return;
       setState(() {
         _locations = results[0] as List<StorageLocation>;
         _cases = results[1] as List<CaseRecord>;
+        if (needsExistingFetch) {
+          final fetched = results[2] as EvidenceItem;
+          _loadedExisting = fetched;
+          _populateFromExisting(fetched);
+        }
+        _loadingRefs = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e.message;
         _loadingRefs = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loadingRefs = false);
+      if (!mounted) return;
+      setState(() {
+        _loadError = 'Gagal memuat data referensi formulir.';
+        _loadingRefs = false;
+      });
     }
   }
 
@@ -91,6 +131,7 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
       firstDate: DateTime(2015),
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
+    if (!mounted) return;
     if (picked != null) {
       setState(() => _receivedDate = picked);
     }
@@ -117,7 +158,8 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
     try {
       final api = ref.read(apiClientProvider);
       if (_isEdit) {
-        await api.updateEvidence(widget.existing!.id, payload);
+        final targetId = _effectiveExisting?.id ?? widget.evidenceId!;
+        await api.updateEvidence(targetId, payload);
       } else {
         await api.createEvidence(payload);
       }
@@ -131,6 +173,10 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
       context.pop(true);
     } on ApiException catch (e) {
       if (mounted) showAppToast(context, e.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        showAppToast(context, 'Gagal menyimpan data barang bukti.', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -144,7 +190,9 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
       ),
       body: _loadingRefs
           ? const SkeletonList(count: 3)
-          : SingleChildScrollView(
+          : _loadError != null
+              ? ErrorRetryView(message: _loadError!, onRetry: _loadReferences)
+              : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
@@ -176,7 +224,7 @@ class _EvidenceFormScreenState extends ConsumerState<EvidenceFormScreen> {
                             DropdownButtonFormField<String>(
                               initialValue: _category,
                               decoration: const InputDecoration(labelText: 'Kategori *'),
-                              items: AppConstants.evidenceCategories
+                              items: _availableCategories
                                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                                   .toList(),
                               onChanged: (v) {

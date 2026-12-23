@@ -5,6 +5,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../../shared/widgets/motion_widgets.dart';
 import '../auth/auth_provider.dart';
 
 class CasesScreen extends ConsumerStatefulWidget {
@@ -43,6 +44,12 @@ class _CasesScreenState extends ConsumerState<CasesScreen> {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat daftar referensi perkara.';
+        _loading = false;
+      });
     }
   }
 
@@ -52,78 +59,150 @@ class _CasesScreenState extends ConsumerState<CasesScreen> {
     final unitCtrl = TextEditingController(text: 'Seksi Tindak Pidana Umum');
     String caseType = 'Pidana Umum';
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Tambah Referensi Perkara'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: refCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nomor Referensi Perkara *',
-                    hintText: 'REF-2026-001',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Judul Ringkas Perkara *'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: caseType,
-                  decoration: const InputDecoration(labelText: 'Jenis Perkara'),
-                  items: const [
-                    DropdownMenuItem(value: 'Pidana Umum', child: Text('Pidana Umum')),
-                    DropdownMenuItem(value: 'Pidana Khusus', child: Text('Pidana Khusus')),
-                    DropdownMenuItem(value: 'Lainnya', child: Text('Lainnya')),
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) {
+          bool submitting = false;
+          String? dialogError;
+          return StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+              title: const Text('Tambah Referensi Perkara'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (dialogError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Text(
+                          dialogError!,
+                          style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(
+                      controller: refCtrl,
+                      enabled: !submitting,
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor Referensi Perkara *',
+                        hintText: 'REF-2026-001',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: titleCtrl,
+                      enabled: !submitting,
+                      decoration: const InputDecoration(labelText: 'Judul Ringkas Perkara *'),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: caseType,
+                      decoration: const InputDecoration(labelText: 'Jenis Perkara'),
+                      items: const [
+                        DropdownMenuItem(value: 'Pidana Umum', child: Text('Pidana Umum')),
+                        DropdownMenuItem(value: 'Pidana Khusus', child: Text('Pidana Khusus')),
+                        DropdownMenuItem(value: 'Lainnya', child: Text('Lainnya')),
+                      ],
+                      onChanged: submitting
+                          ? null
+                          : (v) {
+                              if (v != null) setDialogState(() => caseType = v);
+                            },
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: unitCtrl,
+                      enabled: !submitting,
+                      decoration: const InputDecoration(labelText: 'Unit Penanganan *'),
+                    ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => caseType = v);
-                  },
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: unitCtrl,
-                  decoration: const InputDecoration(labelText: 'Unit Penanganan'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.of(ctx).pop(false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (refCtrl.text.trim().length < 3) {
+                            setDialogState(
+                              () => dialogError = 'Nomor referensi perkara minimal 3 karakter.',
+                            );
+                            return;
+                          }
+                          if (titleCtrl.text.trim().length < 5) {
+                            setDialogState(
+                              () => dialogError = 'Judul ringkas perkara minimal 5 karakter.',
+                            );
+                            return;
+                          }
+                          if (unitCtrl.text.trim().length < 2) {
+                            setDialogState(
+                              () => dialogError = 'Unit penanganan minimal 2 karakter.',
+                            );
+                            return;
+                          }
+                          setDialogState(() {
+                            submitting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await ref.read(apiClientProvider).createCase({
+                              'case_reference_number': refCtrl.text.trim(),
+                              'title': titleCtrl.text.trim(),
+                              'case_type': caseType,
+                              'handling_unit': unitCtrl.text.trim(),
+                              'status': 'AKTIF',
+                            });
+                            if (ctx.mounted) Navigator.of(ctx).pop(true);
+                          } on ApiException catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                submitting = false;
+                                dialogError = e.message;
+                              });
+                            }
+                          } catch (_) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                submitting = false;
+                                dialogError = 'Gagal menyimpan referensi perkara.';
+                              });
+                            }
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Simpan'),
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Batal')),
-            FilledButton(
-              onPressed: () async {
-                if (refCtrl.text.trim().length < 3 || titleCtrl.text.trim().length < 5) {
-                  showAppToast(ctx, 'Nomor referensi dan judul wajib diisi.', isError: true);
-                  return;
-                }
-                try {
-                  await ref.read(apiClientProvider).createCase({
-                    'case_reference_number': refCtrl.text.trim(),
-                    'title': titleCtrl.text.trim(),
-                    'case_type': caseType,
-                    'handling_unit': unitCtrl.text.trim(),
-                    'status': 'AKTIF',
-                  });
-                  if (ctx.mounted) Navigator.of(ctx).pop(true);
-                } on ApiException catch (e) {
-                  if (ctx.mounted) showAppToast(ctx, e.message, isError: true);
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved == true) {
-      if (mounted) showAppToast(context, 'Referensi perkara berhasil ditambahkan.');
-      _load();
+          );
+        },
+      );
+      if (saved == true && mounted) {
+        showAppToast(context, 'Referensi perkara berhasil ditambahkan.');
+        _load();
+      }
+    } finally {
+      refCtrl.dispose();
+      titleCtrl.dispose();
+      unitCtrl.dispose();
     }
   }
 
@@ -161,43 +240,63 @@ class _CasesScreenState extends ConsumerState<CasesScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (_, idx) {
                           final c = _cases[idx];
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          c.caseReferenceNumber,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.secondaryBlue,
-                                          ),
-                                        ),
+                          return FadeSlideIn(
+                            delayMs: (idx * 45).clamp(0, 320),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Image.asset(
+                                      'assets/images/ic_cases.png',
+                                      width: 40,
+                                      height: 40,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.gavel_outlined,
+                                        color: AppColors.secondaryBlue,
                                       ),
-                                      StatusBadge(status: c.status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    c.title,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${c.caseType} • ${c.handlingUnit}',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppColors.textSecondary,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  c.caseReferenceNumber,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.secondaryBlue,
+                                                  ),
+                                                ),
+                                              ),
+                                              StatusBadge(status: c.status),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            c.title,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '${c.caseType} • ${c.handlingUnit}',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           );

@@ -73,7 +73,7 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
           'Data barang bukti akan dikirim ke antrean verifikasi Admin dan tidak dapat diubah selama proses pemeriksaan.',
       confirmText: 'Ajukan Sekarang',
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _submitting = true);
     try {
@@ -83,19 +83,35 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
       await _load();
     } on ApiException catch (e) {
       if (mounted) showAppToast(context, e.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        showAppToast(context, 'Gagal mengajukan verifikasi barang bukti.', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: source,
-      maxWidth: 1600,
-      imageQuality: 82,
-    );
-    if (picked == null) return;
+    XFile? picked;
+    try {
+      final picker = ImagePicker();
+      picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 82,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppToast(
+          context,
+          'Tidak dapat mengakses kamera atau galeri. Periksa izin aplikasi.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
 
     setState(() => _submitting = true);
     try {
@@ -118,6 +134,10 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
       await _load();
     } on ApiException catch (e) {
       if (mounted) showAppToast(context, e.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        showAppToast(context, 'Gagal mengunggah foto dokumentasi.', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -126,68 +146,79 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
   Future<void> _openCorrectionDialog() async {
     final reasonCtrl = TextEditingController();
     final notesCtrl = TextEditingController(text: _item?.notes ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ajukan Koreksi Data Terverifikasi'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Barang bukti terverifikasi tidak dapat diubah langsung. Ajukan koreksi agar ditinjau Admin.',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Alasan Koreksi (wajib)',
-                  hintText: 'Jelaskan alasan koreksi secara jelas',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: notesCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Catatan Usulan Baru'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Kirim Pengajuan'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (reasonCtrl.text.trim().length < 5) {
-      if (mounted) showAppToast(context, 'Alasan koreksi minimal 5 karakter.', isError: true);
-      return;
-    }
-
-    setState(() => _submitting = true);
     try {
-      await ref.read(apiClientProvider).requestCorrection(
-            widget.evidenceId,
-            reasonCtrl.text.trim(),
-            {'notes': notesCtrl.text.trim()},
-          );
-      if (!mounted) return;
-      showAppToast(context, 'Pengajuan koreksi berhasil dikirim.');
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) showAppToast(context, e.message, isError: true);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Ajukan Koreksi Data Terverifikasi'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Barang bukti terverifikasi tidak dapat diubah langsung. Ajukan koreksi agar ditinjau Admin.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Alasan Koreksi (wajib)',
+                    hintText: 'Jelaskan alasan koreksi secara jelas',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: notesCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Catatan Usulan Baru'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Kirim Pengajuan'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final reason = reasonCtrl.text.trim();
+      final proposedNotes = notesCtrl.text.trim();
+      if (reason.length < 5) {
+        showAppToast(context, 'Alasan koreksi minimal 5 karakter.', isError: true);
+        return;
+      }
+
+      setState(() => _submitting = true);
+      try {
+        await ref.read(apiClientProvider).requestCorrection(
+              widget.evidenceId,
+              reason,
+              {'notes': proposedNotes.isEmpty ? null : proposedNotes},
+            );
+        if (!mounted) return;
+        showAppToast(context, 'Pengajuan koreksi berhasil dikirim.');
+        await _load();
+      } on ApiException catch (e) {
+        if (mounted) showAppToast(context, e.message, isError: true);
+      } catch (_) {
+        if (mounted) {
+          showAppToast(context, 'Gagal mengirim pengajuan koreksi.', isError: true);
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      reasonCtrl.dispose();
+      notesCtrl.dispose();
     }
   }
 
@@ -195,12 +226,14 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final canMutate = user?.role == 'petugas' || user?.role == 'admin';
+    final canEditOrSubmit = user?.role == 'admin' ||
+        (user?.role == 'petugas' && _item != null && _item!.recordedBy == user?.id);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(_item?.registrationCode ?? 'Detail Barang Bukti'),
         actions: [
-          if (_item != null && _item!.isEditable && canMutate)
+          if (_item != null && _item!.isEditable && canEditOrSubmit)
             IconButton(
               tooltip: 'Edit Data',
               icon: const Icon(Icons.edit_outlined),
@@ -209,7 +242,7 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
                   '/evidence/${_item!.id}/edit',
                   extra: _item,
                 );
-                if (updated == true) _load();
+                if (updated == true && mounted) _load();
               },
             ),
         ],
@@ -309,7 +342,7 @@ class _EvidenceDetailScreenState extends ConsumerState<EvidenceDetailScreen> {
                           spacing: 10,
                           runSpacing: 10,
                           children: [
-                            if (_item!.isEditable)
+                            if (_item!.isEditable && canEditOrSubmit)
                               FilledButton.icon(
                                 onPressed: _submitting ? null : _submitForVerification,
                                 icon: const Icon(Icons.send_rounded, size: 18),

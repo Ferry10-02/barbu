@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../../shared/widgets/motion_widgets.dart';
 import '../auth/auth_provider.dart';
 
 class TransfersScreen extends ConsumerStatefulWidget {
@@ -19,6 +20,7 @@ class TransfersScreen extends ConsumerStatefulWidget {
 class _TransfersScreenState extends ConsumerState<TransfersScreen> {
   List<EvidenceTransfer> _transfers = [];
   bool _loading = true;
+  bool _submitting = false;
   String? _error;
 
   @override
@@ -45,14 +47,21 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat daftar perpindahan barang bukti.';
+        _loading = false;
+      });
     }
   }
 
   Future<void> _openCreateTransferDialog() async {
+    if (_submitting) return;
     final api = ref.read(apiClientProvider);
     List<EvidenceItem> verifiedItems = [];
     List<StorageLocation> locations = [];
-    List<Map<String, dynamic>> users = [];
+    List<Map<String, dynamic>> eligibleReceivers = [];
 
     try {
       final res = await Future.wait([
@@ -62,9 +71,17 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
       ]);
       verifiedItems = (res[0] as ({List<EvidenceItem> items, PaginationMeta meta})).items;
       locations = res[1] as List<StorageLocation>;
-      users = res[2] as List<Map<String, dynamic>>;
+      final users = res[2] as List<Map<String, dynamic>>;
+      eligibleReceivers = users
+          .where((u) => u['role'] == 'petugas' || u['role'] == 'admin')
+          .toList();
     } on ApiException catch (e) {
       if (mounted) showAppToast(context, e.message, isError: true);
+      return;
+    } catch (_) {
+      if (mounted) {
+        showAppToast(context, 'Gagal memuat data referensi perpindahan.', isError: true);
+      }
       return;
     }
 
@@ -77,134 +94,207 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
       );
       return;
     }
+    if (locations.isEmpty) {
+      showAppToast(
+        context,
+        'Belum ada lokasi penyimpanan aktif untuk tujuan perpindahan.',
+        isError: true,
+      );
+      return;
+    }
 
     String selectedEvidenceId = verifiedItems.first.id;
-    String? selectedLocationId = locations.isNotEmpty ? locations.first.id : null;
-    String? selectedReceiverId = users.isNotEmpty ? users.first['id'].toString() : null;
+    String? selectedLocationId = locations.first.id;
+    String? selectedReceiverId =
+        eligibleReceivers.isNotEmpty ? eligibleReceivers.first['id'].toString() : null;
     String condition = 'BAIK';
     final notesCtrl = TextEditingController();
 
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Ajukan Serah Terima / Perpindahan'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: selectedEvidenceId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Barang Bukti Terverifikasi *'),
-                  items: verifiedItems
-                      .map(
-                        (e) => DropdownMenuItem(
-                          value: e.id,
-                          child: Text(
-                            '${e.registrationCode} — ${e.name}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+    try {
+      final created = await showDialog<bool>(
+        context: context,
+        builder: (ctx) {
+          bool dialogSubmitting = false;
+          String? dialogError;
+          return StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+              title: const Text('Ajukan Serah Terima / Perpindahan'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (dialogError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFECACA)),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => selectedEvidenceId = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String?>(
-                  initialValue: selectedLocationId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Lokasi Tujuan *'),
-                  items: locations
-                      .map(
-                        (l) => DropdownMenuItem(
-                          value: l.id,
-                          child: Text(
-                            '${l.code} — ${l.name}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        child: Text(
+                          dialogError!,
+                          style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setDialogState(() => selectedLocationId = v),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedEvidenceId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Barang Bukti Terverifikasi *'),
+                      items: verifiedItems
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e.id,
+                              child: Text(
+                                '${e.registrationCode} — ${e.name}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: dialogSubmitting
+                          ? null
+                          : (v) {
+                              if (v != null) setDialogState(() => selectedEvidenceId = v);
+                            },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedLocationId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Lokasi Tujuan *'),
+                      items: locations
+                          .map(
+                            (l) => DropdownMenuItem(
+                              value: l.id,
+                              child: Text(
+                                '${l.code} — ${l.name}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: dialogSubmitting
+                          ? null
+                          : (v) => setDialogState(() => selectedLocationId = v),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedReceiverId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Pihak Penerima'),
+                      items: eligibleReceivers
+                          .map(
+                            (u) => DropdownMenuItem(
+                              value: u['id'].toString(),
+                              child: Text(
+                                '${u['full_name']} (${u['role']})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: dialogSubmitting
+                          ? null
+                          : (v) => setDialogState(() => selectedReceiverId = v),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: condition,
+                      decoration: const InputDecoration(labelText: 'Kondisi Saat Serah Terima'),
+                      items: AppConstants.evidenceConditions
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text(AppConstants.conditionLabel(c)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: dialogSubmitting
+                          ? null
+                          : (v) {
+                              if (v != null) setDialogState(() => condition = v);
+                            },
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: notesCtrl,
+                      enabled: !dialogSubmitting,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'Catatan Perpindahan'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String?>(
-                  initialValue: selectedReceiverId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Pihak Penerima'),
-                  items: users
-                      .map(
-                        (u) => DropdownMenuItem(
-                          value: u['id'].toString(),
-                          child: Text(
-                            '${u['full_name']} (${u['role']})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setDialogState(() => selectedReceiverId = v),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: dialogSubmitting ? null : () => Navigator.of(ctx).pop(false),
+                  child: const Text('Batal'),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: condition,
-                  decoration: const InputDecoration(labelText: 'Kondisi Saat Serah Terima'),
-                  items: AppConstants.evidenceConditions
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c,
-                          child: Text(AppConstants.conditionLabel(c)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => condition = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Catatan Perpindahan'),
+                FilledButton(
+                  onPressed: dialogSubmitting
+                      ? null
+                      : () async {
+                          if (selectedLocationId == null) {
+                            setDialogState(() => dialogError = 'Pilih lokasi tujuan terlebih dahulu.');
+                            return;
+                          }
+                          setDialogState(() {
+                            dialogSubmitting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await api.createTransfer({
+                              'evidence_id': selectedEvidenceId,
+                              'to_location_id': selectedLocationId,
+                              'received_by': selectedReceiverId,
+                              'item_condition': condition,
+                              'notes': notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+                            });
+                            if (ctx.mounted) Navigator.of(ctx).pop(true);
+                          } on ApiException catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                dialogSubmitting = false;
+                                dialogError = e.message;
+                              });
+                            }
+                          } catch (_) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                dialogSubmitting = false;
+                                dialogError = 'Gagal mengajukan perpindahan barang bukti.';
+                              });
+                            }
+                          }
+                        },
+                  child: dialogSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Ajukan'),
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Batal')),
-            FilledButton(
-              onPressed: () async {
-                if (selectedLocationId == null) return;
-                try {
-                  await api.createTransfer({
-                    'evidence_id': selectedEvidenceId,
-                    'to_location_id': selectedLocationId,
-                    'received_by': selectedReceiverId,
-                    'item_condition': condition,
-                    'notes': notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                  });
-                  if (ctx.mounted) Navigator.of(ctx).pop(true);
-                } on ApiException catch (e) {
-                  if (ctx.mounted) showAppToast(ctx, e.message, isError: true);
-                }
-              },
-              child: const Text('Ajukan'),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
+        },
+      );
 
-    if (created == true) {
-      if (mounted) showAppToast(context, 'Pengajuan perpindahan berhasil dibuat.');
-      _load();
+      if (created == true && mounted) {
+        showAppToast(context, 'Pengajuan perpindahan berhasil dibuat.');
+        _load();
+      }
+    } finally {
+      notesCtrl.dispose();
     }
   }
 
   Future<void> _confirmTransfer(EvidenceTransfer t) async {
+    if (_submitting) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Konfirmasi Penerimaan',
@@ -212,50 +302,72 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
           'Dengan mengonfirmasi, lokasi resmi barang bukti akan berpindah ke ${t.toLocationName ?? 'lokasi tujuan'}.',
       confirmText: 'Konfirmasi Terima',
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
 
+    setState(() => _submitting = true);
     try {
       await ref.read(apiClientProvider).confirmTransfer(t.id);
-      if (mounted) showAppToast(context, 'Serah terima berhasil dikonfirmasi.');
-      _load();
+      if (!mounted) return;
+      showAppToast(context, 'Serah terima berhasil dikonfirmasi.');
+      await _load();
     } on ApiException catch (e) {
       if (mounted) showAppToast(context, e.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        showAppToast(context, 'Gagal mengonfirmasi serah terima.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
   Future<void> _rejectTransfer(EvidenceTransfer t) async {
+    if (_submitting) return;
     final reasonCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tolak Perpindahan'),
-        content: TextField(
-          controller: reasonCtrl,
-          maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Alasan penolakan (wajib)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Tolak'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (reasonCtrl.text.trim().length < 5) {
-      if (mounted) showAppToast(context, 'Alasan penolakan minimal 5 karakter.', isError: true);
-      return;
-    }
-
     try {
-      await ref.read(apiClientProvider).rejectTransfer(t.id, reasonCtrl.text.trim());
-      if (mounted) showAppToast(context, 'Pengajuan perpindahan ditolak.');
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) showAppToast(context, e.message, isError: true);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Tolak Perpindahan'),
+          content: TextField(
+            controller: reasonCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Alasan penolakan (wajib)'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Batal')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Tolak'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final reason = reasonCtrl.text.trim();
+      if (reason.length < 5) {
+        showAppToast(context, 'Alasan penolakan minimal 5 karakter.', isError: true);
+        return;
+      }
+
+      setState(() => _submitting = true);
+      try {
+        await ref.read(apiClientProvider).rejectTransfer(t.id, reason);
+        if (!mounted) return;
+        showAppToast(context, 'Pengajuan perpindahan ditolak.');
+        await _load();
+      } on ApiException catch (e) {
+        if (mounted) showAppToast(context, e.message, isError: true);
+      } catch (_) {
+        if (mounted) {
+          showAppToast(context, 'Gagal menolak pengajuan perpindahan.', isError: true);
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+    } finally {
+      reasonCtrl.dispose();
     }
   }
 
@@ -297,28 +409,41 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                           final isPending = t.status == 'DIAJUKAN' ||
                               t.status == 'MENUNGGU_KONFIRMASI';
                           final canConfirm = isPending &&
-                              (user?.role == 'admin' || t.receivedBy == user?.id);
+                              (user?.role == 'admin' ||
+                                  (user?.role == 'petugas' && t.receivedBy == user?.id));
 
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${t.evidenceCode ?? '-'} — ${t.evidenceName ?? 'Barang Bukti'}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 14.5,
+                          return FadeSlideIn(
+                            delayMs: (idx * 45).clamp(0, 320),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Image.asset(
+                                          'assets/images/ic_transfers.png',
+                                          width: 34,
+                                          height: 34,
+                                          errorBuilder: (_, __, ___) => const Icon(
+                                            Icons.swap_horiz_rounded,
+                                            color: AppColors.success,
                                           ),
                                         ),
-                                      ),
-                                      StatusBadge(status: t.status),
-                                    ],
-                                  ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            '${t.evidenceCode ?? '-'} — ${t.evidenceName ?? 'Barang Bukti'}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14.5,
+                                            ),
+                                          ),
+                                        ),
+                                        StatusBadge(status: t.status),
+                                      ],
+                                    ),
                                   const SizedBox(height: 8),
                                   Text(
                                     'Asal: ${t.fromLocationName ?? 'Belum ditempatkan'}\nTujuan: ${t.toLocationName ?? '-'}',
@@ -345,14 +470,14 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                                       children: [
                                         Expanded(
                                           child: OutlinedButton(
-                                            onPressed: () => _rejectTransfer(t),
+                                            onPressed: _submitting ? null : () => _rejectTransfer(t),
                                             child: const Text('Tolak'),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: FilledButton(
-                                            onPressed: () => _confirmTransfer(t),
+                                            onPressed: _submitting ? null : () => _confirmTransfer(t),
                                             child: const Text('Konfirmasi'),
                                           ),
                                         ),
@@ -361,6 +486,7 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                                   ],
                                 ],
                               ),
+                            ),
                             ),
                           );
                         },

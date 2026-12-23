@@ -185,7 +185,7 @@ class _EvidenceListScreenState extends ConsumerState<EvidenceListScreen> {
               foregroundColor: Colors.white,
               onPressed: () async {
                 final created = await context.push<bool>('/evidence/new');
-                if (created == true) _load(page: 1);
+                if (created == true && mounted) _load(page: 1);
               },
               icon: const Icon(Icons.add),
               label: const Text('Tambah'),
@@ -198,6 +198,7 @@ class _EvidenceListScreenState extends ConsumerState<EvidenceListScreen> {
             child: TextField(
               controller: _searchCtrl,
               textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _load(page: 1),
               decoration: InputDecoration(
                 hintText: 'Cari kode registrasi, nama barang, atau perkara...',
@@ -207,6 +208,7 @@ class _EvidenceListScreenState extends ConsumerState<EvidenceListScreen> {
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchCtrl.clear();
+                          setState(() {});
                           _load(page: 1);
                         },
                       )
@@ -258,7 +260,7 @@ class _EvidenceListScreenState extends ConsumerState<EvidenceListScreen> {
                               onAction: canAdd
                                   ? () async {
                                       final created = await context.push<bool>('/evidence/new');
-                                      if (created == true) _load(page: 1);
+                                      if (created == true && mounted) _load(page: 1);
                                     }
                                   : null,
                             )
@@ -298,7 +300,7 @@ class _EvidenceListScreenState extends ConsumerState<EvidenceListScreen> {
                                   borderRadius: BorderRadius.circular(14),
                                   onTap: () async {
                                     await context.push('/evidence/${item.id}');
-                                    _load(page: _meta.page);
+                                    if (mounted) _load(page: _meta.page);
                                   },
                                   child: Card(
                                     child: Padding(

@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../../shared/widgets/motion_widgets.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -43,6 +44,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _error = e.message;
         _loading = false;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat notifikasi operasional.';
+        _loading = false;
+      });
     }
   }
 
@@ -69,19 +76,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (_, idx) {
                           final n = _items[idx];
-                          return Card(
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.notifications_active_outlined,
-                                color: AppColors.secondaryBlue,
-                              ),
-                              title: Text(
-                                n.title,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                              ),
-                              subtitle: Text(
-                                '${n.message}\n${DateFormatter.formatDateTime(n.createdAt)}',
-                                style: const TextStyle(fontSize: 12.5),
+                          final iconPath = n.type == 'KONFIRMASI_PERPINDAHAN'
+                              ? 'assets/images/ic_transfers.png'
+                              : n.type == 'VERIFIKASI_MENUNGGU'
+                                  ? 'assets/images/ic_verified.png'
+                                  : 'assets/images/ic_notifications.png';
+                          return FadeSlideIn(
+                            delayMs: (idx * 45).clamp(0, 320),
+                            child: Card(
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.all(12),
+                                leading: Image.asset(
+                                  iconPath,
+                                  width: 42,
+                                  height: 42,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.notifications_active_outlined,
+                                    color: AppColors.secondaryBlue,
+                                  ),
+                                ),
+                                title: Text(
+                                  n.title,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                ),
+                                subtitle: Text(
+                                  '${n.message}\n${DateFormatter.formatDateTime(n.createdAt)}',
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
                               ),
                             ),
                           );
